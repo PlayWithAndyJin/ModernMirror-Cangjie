@@ -3,7 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>ModernMirror - 本地镜像源缓存</title>
+    <script>
+      // 在首帧绘制前确定主题, 避免深色模式下出现白屏闪烁
+      (function () {
+        try {
+          var mode = localStorage.getItem('modernmirror_theme') || 'system'
+          var dark = mode === 'dark' || (mode === 'system' &&
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          var root = document.documentElement
+          root.dataset.theme = dark ? 'dark' : 'light'
+          root.style.colorScheme = dark ? 'dark' : 'light'
+        } catch (err) {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

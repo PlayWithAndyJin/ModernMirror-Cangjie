@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Card, Col, InputNumber, Popconfirm, Row, Statistic, Switch, Table, Tag, message } from 'antd'
+import { Button, Card, Col, InputNumber, Popconfirm, Row, Statistic, Switch, Table, Tag, Typography, message } from 'antd'
 import { api, fmtBytes } from '../api'
 
 const fmtTime = (t) => t ? new Date(t.replace(' ', 'T')).toLocaleString() : '-'
@@ -71,7 +71,7 @@ export default function Stats() {
             onChange={(v) => setRetention({ ...retention, days: v || 1 })} />
           <span>天内访问过的缓存</span>
           <Button type="primary" onClick={() => saveRetention()}>保存</Button>
-          <span style={{ color: '#8a94a6' }}>每日 03:00 后执行一次，仅清理代理缓存，不影响私有包。</span>
+          <Typography.Text type="secondary">每日 03:00 后执行一次，仅清理代理缓存，不影响私有包。</Typography.Text>
         </div>
       </Card>
 

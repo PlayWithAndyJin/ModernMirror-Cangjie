@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import {
-  Button, Card, Checkbox, Input, Modal, Table, Tag, Typography, message
+  Button, Card, Checkbox, Input, Modal, Table, Tag, Typography, message, theme
 } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { api } from '../api'
 
 export default function SettingsPage({ user, isAdmin }) {
+  const { token } = theme.useToken()
   const [enforced, setEnforced] = useState(false)
   const [mine, setMine] = useState(null)
 
@@ -270,7 +271,7 @@ export function MfaMyCard({ user }) {
           <img
             src={qrData}
             alt="MFA 二维码"
-            style={{ width: 180, height: 180, border: '1px solid #eceef2', borderRadius: 8, padding: 8 }}
+            style={{ width: 180, height: 180, border: `1px solid ${token.colorBorderSecondary}`, borderRadius: 8, padding: 8 }}
           />
           <div style={{ flex: 1, minWidth: 260 }}>
             <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>

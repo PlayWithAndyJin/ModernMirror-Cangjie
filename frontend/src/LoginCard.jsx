@@ -1,8 +1,11 @@
 import React from 'react'
-import { Card, Col, Input, Row, Typography, message } from 'antd'
+import { Button, Card, Col, Input, Row, Typography, message, theme } from 'antd'
+import ThemeToggle from './ThemeToggle'
 import { login } from './api'
 
 export default function LoginCard({ onLogin, onMfa, busy, setBusy }) {
+  const { token } = theme.useToken()
+
   const tryLogin = async (username, password) => {
     if (!username || !password) return
     setBusy(true)
@@ -30,9 +33,16 @@ export default function LoginCard({ onLogin, onMfa, busy, setBusy }) {
   }
 
   return (
-    <Row justify="center" align="middle" style={{ minHeight: '100vh', background: '#f0f3f8' }}>
+    <Row
+      justify="center"
+      align="middle"
+      style={{ minHeight: '100vh', background: token.colorBgLayout, position: 'relative' }}
+    >
+      <div style={{ position: 'absolute', top: 16, right: 16 }}>
+        <ThemeToggle showLabel={false} />
+      </div>
       <Col xs={22} sm={14} md={10} lg={8}>
-        <Card style={{ borderRadius: 12, boxShadow: '0 4px 24px rgba(0,0,0,.08)' }}>
+        <Card style={{ borderRadius: 12, boxShadow: token.boxShadowTertiary }}>
           <Typography.Title level={3} style={{ textAlign: 'center', marginBottom: 4 }}>
             ModernMirror
           </Typography.Title>
@@ -41,20 +51,20 @@ export default function LoginCard({ onLogin, onMfa, busy, setBusy }) {
           </Typography.Text>
           <Input id="fnm-user" placeholder="用户名" size="large" onKeyDown={onEnter} autoFocus style={{ marginBottom: 12 }} />
           <Input.Password id="fnm-pass" placeholder="密码" size="large" onKeyDown={onEnter} style={{ marginBottom: 16 }} />
-          <button
+          <Button
+            type="primary"
+            size="large"
+            block
+            loading={busy}
             onClick={() => {
               const u = document.getElementById('fnm-user').value.trim()
               const p = document.getElementById('fnm-pass').value
               tryLogin(u, p)
             }}
-            disabled={busy}
-            style={{
-              width: '100%', padding: '10px 0', border: 'none', borderRadius: 6,
-              background: '#1e6fff', color: '#fff', fontSize: 15, cursor: 'pointer'
-            }}
+            style={{ height: 42, fontSize: 15 }}
           >
             {busy ? '登录中...' : '登 录'}
-          </button>
+          </Button>
         </Card>
       </Col>
     </Row>

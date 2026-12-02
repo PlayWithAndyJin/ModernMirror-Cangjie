@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Avatar, Button, Dropdown, Layout, Menu, Modal, Space, Table, Typography, message } from 'antd'
+import { Avatar, Button, Dropdown, Layout, Menu, Modal, Space, Table, Typography, message, theme as antdTheme } from 'antd'
 import {
   DatabaseOutlined, FileTextOutlined, InboxOutlined, LogoutOutlined,
   SettingOutlined, TeamOutlined, UserOutlined
@@ -13,6 +13,8 @@ import Groups from './pages/Groups'
 import SettingsPage from './pages/Settings'
 import Audit from './pages/Audit'
 import Docs from './pages/Docs'
+import ThemeToggle from './ThemeToggle'
+import { useThemeMode } from './theme'
 import { api } from './api'
 
 const { Header, Sider, Content } = Layout
@@ -27,6 +29,8 @@ export default function App() {
   const [keyWarnOpen, setKeyWarnOpen] = useState(false)
 
   const isAdmin = user?.role === 'admin'
+  const { token } = antdTheme.useToken()
+  const { resolved } = useThemeMode()
 
   useEffect(() => {
     if (!isAdmin || !user?.username || !ready) return
@@ -125,33 +129,37 @@ export default function App() {
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      <Sider theme="light" width={200}>
+      <Sider theme={resolved} width={200}>
         <div style={{ padding: 20, fontWeight: 700, fontSize: 18 }}>ModernMirror</div>
-        <Menu items={items} selectedKeys={[page]} onClick={(e) => setPage(e.key)} />
+        <Menu theme={resolved} items={items} selectedKeys={[page]} onClick={(e) => setPage(e.key)} />
       </Sider>
       <Layout>
         <Header
           style={{
-            background: '#fff',
+            background: token.colorBgContainer,
             padding: '0 24px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'flex-end',
-            borderBottom: '1px solid #eceef2'
+            borderBottom: `1px solid ${token.colorBorderSecondary}`
           }}
         >
-          <Dropdown menu={userMenu} placement="bottomRight">
-            <Space style={{ cursor: 'pointer' }}>              <Avatar style={{ background: '#1e6fff' }} icon={<UserOutlined />} size="small" />
-              <Typography.Text strong>{user?.username}</Typography.Text>
-              {user?.mfa ? (
-                <Typography.Text style={{ fontSize: 12 }} type="secondary">
-                  🔐 MFA
-                </Typography.Text>
-              ) : null}
-            </Space>
-          </Dropdown>
+          <Space size={8}>
+            <ThemeToggle />
+            <Dropdown menu={userMenu} placement="bottomRight">
+              <Space style={{ cursor: 'pointer' }}>
+                <Avatar style={{ background: token.colorPrimary }} icon={<UserOutlined />} size="small" />
+                <Typography.Text strong>{user?.username}</Typography.Text>
+                {user?.mfa ? (
+                  <Typography.Text style={{ fontSize: 12 }} type="secondary">
+                    🔐 MFA
+                  </Typography.Text>
+                ) : null}
+              </Space>
+            </Dropdown>
+          </Space>
         </Header>
-        <Content style={{ padding: 24, background: '#f5f7fa' }}>
+        <Content style={{ padding: 24, background: token.colorBgLayout }}>
           {page === 'repos' && <Repos />}
           {page === 'packages' && <Packages />}
           {page === 'stats' && <Stats />}

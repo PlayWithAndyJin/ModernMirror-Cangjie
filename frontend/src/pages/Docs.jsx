@@ -1,6 +1,7 @@
 import React from 'react'
-import { Button, Card, Typography } from 'antd'
+import { Button, Card, Typography, theme } from 'antd'
 import { DownloadOutlined } from '@ant-design/icons'
+import { useThemeMode } from '../theme'
 
 const { Text, Paragraph, Title } = Typography
 
@@ -11,20 +12,34 @@ const Block = ({ id, title, children }) => (
   </Card>
 )
 
-const Code = ({ children }) => (
-  <pre
-    style={{
-      background: '#0f172a', color: '#d4e2ff', padding: 12, borderRadius: 8,
-      fontSize: 12, lineHeight: 1.7, margin: '8px 0', whiteSpace: 'pre-wrap'
-    }}
-  >
-    {children}
-  </pre>
-)
+const Code = ({ children }) => {
+  const { token } = theme.useToken()
+  const { resolved } = useThemeMode()
+  const dark = resolved === 'dark'
+  return (
+    <pre
+      style={{
+        background: dark ? '#080c14' : '#0f172a',
+        color: '#d4e2ff',
+        padding: 12,
+        borderRadius: 8,
+        border: `1px solid ${dark ? token.colorBorderSecondary : 'transparent'}`,
+        fontSize: 12,
+        lineHeight: 1.7,
+        margin: '8px 0',
+        whiteSpace: 'pre-wrap'
+      }}
+    >
+      {children}
+    </pre>
+  )
+}
 
 const Li = ({ children }) => <li style={{ lineHeight: 2 }}>{children}</li>
 
 export default function Docs() {
+  const { token } = theme.useToken()
+
   const toc = [
     ['sec-overview', '简介与工作原理'],
     ['sec-quickstart', '接入流程'],
@@ -59,7 +74,7 @@ export default function Docs() {
             </Li>
           ))}
         </ol>
-        <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid #eceef2' }}>
+        <div style={{ marginTop: 16, paddingTop: 12, borderTop: `1px solid ${token.colorBorderSecondary}` }}>
           <Paragraph style={{ marginBottom: 8 }}>
             为了提高工作效率，您可以直接下载技能包并配置给大模型助手帮助您完成需要的配置。
           </Paragraph>

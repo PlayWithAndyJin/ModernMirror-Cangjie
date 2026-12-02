@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react'
 import {
   Button, Checkbox, Input, Modal, Popconfirm, Select, Space,
-  Table, Tag, Typography, Upload, message
+  Table, Tag, Typography, Upload, message, theme
 } from 'antd'
 import { InboxOutlined, PlusOutlined } from '@ant-design/icons'
 import { api } from '../api'
 
 export default function Groups() {
+  const { token } = theme.useToken()
   const [groups, setGroups] = useState([])
   const [repos, setRepos] = useState([])
   const [permModal, setPermModal] = useState(null)
@@ -202,7 +203,7 @@ export default function Groups() {
                 <div
                   key={r.name}
                   style={{
-                    border: '1px solid #eee', borderRadius: 8, padding: 12,
+                    border: `1px solid ${token.colorBorderSecondary}`, borderRadius: 8, padding: 12,
                     display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap'
                   }}
                 >

@@ -1,8 +1,11 @@
 import React from 'react'
-import { Card, Col, Input, Row, Typography, message } from 'antd'
+import { Button, Card, Col, Input, Row, Typography, message, theme } from 'antd'
+import ThemeToggle from './ThemeToggle'
 import { verifyTotp } from './api'
 
 export default function TotpCard({ nonce, onDone, busy, setBusy }) {
+  const { token } = theme.useToken()
+
   const go = async () => {
     const code = document.getElementById('fnm-totp').value.trim()
     if (code.length !== 6) { message.error('请输入 6 位动态码'); return }
@@ -19,9 +22,16 @@ export default function TotpCard({ nonce, onDone, busy, setBusy }) {
   }
 
   return (
-    <Row justify="center" align="middle" style={{ minHeight: '100vh', background: '#f0f3f8' }}>
+    <Row
+      justify="center"
+      align="middle"
+      style={{ minHeight: '100vh', background: token.colorBgLayout, position: 'relative' }}
+    >
+      <div style={{ position: 'absolute', top: 16, right: 16 }}>
+        <ThemeToggle showLabel={false} />
+      </div>
       <Col xs={22} sm={14} md={10} lg={8}>
-        <Card style={{ borderRadius: 12, boxShadow: '0 4px 24px rgba(0,0,0,.08)' }}>
+        <Card style={{ borderRadius: 12, boxShadow: token.boxShadowTertiary }}>
           <Typography.Title level={4} style={{ textAlign: 'center' }}>MFA 二次认证</Typography.Title>
           <Typography.Text type="secondary" style={{ display: 'block', textAlign: 'center', marginBottom: 16 }}>
             请输入认证器 App (Google、MS、iCloud 等)中的 6 位动态码
@@ -32,16 +42,16 @@ export default function TotpCard({ nonce, onDone, busy, setBusy }) {
             onKeyDown={(e) => e.key === 'Enter' && go()}
             style={{ textAlign: 'center', letterSpacing: 8, marginBottom: 16 }}
           />
-          <button
+          <Button
+            type="primary"
+            size="large"
+            block
+            loading={busy}
             onClick={go}
-            disabled={busy}
-            style={{
-              width: '100%', padding: '10px 0', border: 'none', borderRadius: 6,
-              background: '#1e6fff', color: '#fff', fontSize: 15, cursor: 'pointer'
-            }}
+            style={{ height: 42, fontSize: 15 }}
           >
             {busy ? '验证中...' : '验 证'}
-          </button>
+          </Button>
         </Card>
       </Col>
     </Row>
