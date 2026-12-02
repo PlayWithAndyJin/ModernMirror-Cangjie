@@ -260,8 +260,8 @@ MODERNMIRROR_DATA=/path/to/old-data ./scripts/run.sh
 | `MODERNMIRROR_MAX_MB` | `2048` | 单个代理文件的大小上限 |
 | `MODERNMIRROR_MAX_UPLOAD_MB` | `2048` | 单个私有包的大小上限 |
 | `MODERNMIRROR_RATE_LIMIT` | `600` | 每 IP 每 60 秒的请求上限 |
-| `MODERNMIRROR_SESSION_HOURS` | `24` | 会话初始有效期 |
-| `MODERNMIRROR_WEB_SESSION_MINUTES` | `30` | Web 会话滑动过期时间 |
+| `MODERNMIRROR_SESSION_HOURS` | `8` | 会话初始有效期 |
+| `MODERNMIRROR_WEB_SESSION_MINUTES` | `15` | Web 会话滑动过期时间 |
 
 ## 使用方式
 

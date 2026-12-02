@@ -259,8 +259,8 @@ All settings come from environment variables. Items with defaults may be omitted
 | `MODERNMIRROR_MAX_MB` | `2048` | Maximum size of a single proxied file |
 | `MODERNMIRROR_MAX_UPLOAD_MB` | `2048` | Maximum size of a single private package |
 | `MODERNMIRROR_RATE_LIMIT` | `600` | Requests per IP per 60 seconds |
-| `MODERNMIRROR_SESSION_HOURS` | `24` | Initial session lifetime |
-| `MODERNMIRROR_WEB_SESSION_MINUTES` | `30` | Sliding web session timeout |
+| `MODERNMIRROR_SESSION_HOURS` | `8` | Initial session lifetime |
+| `MODERNMIRROR_WEB_SESSION_MINUTES` | `15` | Sliding web session timeout |
 
 ## Usage
 
