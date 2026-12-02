@@ -108,17 +108,7 @@ export default function Groups() {
     {
       title: '可用软件源', dataIndex: 'repos',
       render: (_, g) => (
-        <>
-          {(g.repos || []).map((r) => (
-            <Tag key={r.repo} color={r.can_upload ? 'volcano' : 'green'} style={{ marginBottom: 2 }}>
-              {r.repo}
-              {r.can_download ? '·读' : ''}{r.can_upload ? '·写' : ''}
-            </Tag>
-          ))}
-          <Button size="small" onClick={() => openPerm(g)} style={{ marginLeft: 4 }}>
-            设置
-          </Button>
-        </>
+        <Button size="small" onClick={() => openPerm(g)}>设置</Button>
       )
     },
     {
