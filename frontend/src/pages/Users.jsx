@@ -14,13 +14,24 @@ export default function Users() {
   useEffect(() => { load() }, [])
 
   const save = async (values) => {
+    const body = { ...values }
+    delete body.confirm
     try {
-      await api('/admin/users', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values)
-      })
-      message.success('已创建')
+      if (modal?.user) {
+        await api(`/admin/users/${modal.user.username}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: body.password })
+        })
+        message.success('密码已重置')
+      } else {
+        await api('/admin/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        })
+        message.success('已创建')
+      }
       setModal(null)
       load()
     } catch (err) {
@@ -158,6 +169,7 @@ export default function Users() {
         footer={null}
       >
         <Form
+          key={modal?.user ? 'reset' : 'add'}
           ref={(f) => (form = f)}
           initialValues={modal?.user ? { role: modal.user.role } : { role: 'user' }}
           layout="vertical"
@@ -179,6 +191,26 @@ export default function Users() {
           >
             <Input.Password placeholder="至少 8 位" />
           </Form.Item>
+          {modal?.user && (
+            <Form.Item
+              name="confirm"
+              label="确认新密码"
+              dependencies={['password']}
+              rules={[
+                { required: true, message: '请再次输入新密码' },
+                ({ getFieldValue }) => ({
+                  validator(_, value) {
+                    if (!value || getFieldValue('password') === value) {
+                      return Promise.resolve()
+                    }
+                    return Promise.reject(new Error('两次输入的密码不一致'))
+                  }
+                })
+              ]}
+            >
+              <Input.Password placeholder="再次输入新密码" />
+            </Form.Item>
+          )}
           {!modal?.user && (
             <Form.Item name="role" label="角色" rules={[{ required: true }]}>
               <Select
