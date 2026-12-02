@@ -368,9 +368,9 @@ Download and index paths:
 
 ## Permission model
 
-- The admin role only affects management APIs. Proxy access still requires a group grant
+- The admin role only affects management APIs. Proxy access, private package uploads, and private package downloads still require a group grant
 - New users join the `default` group automatically, but that group still needs repository grants
-- Admins are not restricted by group permissions when uploading private packages
+- Administrators need the matching group permission to upload or download private packages
 - Disabled users cannot log in and existing sessions stop working immediately
 - The last enabled administrator cannot be deleted or disabled
 
