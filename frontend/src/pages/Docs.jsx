@@ -287,7 +287,7 @@ sha256sum demo.whl`}</Code>
 
       <div style={{ padding: '8px 4px 24px', textAlign: 'center' }}>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          ModernMirror 使用文档 v1.1.26
+          ModernMirror 使用文档 v1.2.1
         </Typography.Text>
       </div>
     </>
