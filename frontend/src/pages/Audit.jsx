@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Button, Card, Input, Select, Space, Table, Tag, Typography, message } from 'antd'
 import { DownloadOutlined } from '@ant-design/icons'
 import { api, fmtBytes } from '../api'
+import PageHeader from '../PageHeader'
 
 const EVENT_META = {
   'login.fail': ['登录失败', 'red'],
@@ -195,31 +196,34 @@ export default function Audit() {
   ]
 
   return (
-    <Card
-      title="审计日志"
-      extra={
-        <Space>
-          <Input.Search
-            allowClear placeholder="搜索操作或用户" style={{ width: 220 }}
-            onSearch={setKeyword} onChange={(e) => !e.target.value && setKeyword('')}
-          />
-          <Select
-            allowClear placeholder="按操作类型筛选" style={{ width: 220 }}
-            value={event || undefined} onChange={(v) => setEvent(v || '')}
-            options={events.map((e) => ({ value: e, label: eventLabel(e) }))}
-          />
-          <Button icon={<DownloadOutlined />} onClick={exportCsv}>导出 CSV</Button>
-          <Button onClick={load}>刷新</Button>
-        </Space>
-      }
-    >
-      <Table
-        rowKey={(r, i) => String(i)}
-        dataSource={filtered}
-        columns={columns}
-        size="middle"
-        pagination={{ pageSize: 20, showSizeChanger: true }}
+    <>
+      <PageHeader
+        title="审计日志"
+        extra={(
+          <Space wrap>
+            <Input.Search
+              allowClear placeholder="搜索操作或用户" style={{ width: 220 }}
+              onSearch={setKeyword} onChange={(e) => !e.target.value && setKeyword('')}
+            />
+            <Select
+              allowClear placeholder="按操作类型筛选" style={{ width: 220 }}
+              value={event || undefined} onChange={(v) => setEvent(v || '')}
+              options={events.map((e) => ({ value: e, label: eventLabel(e) }))}
+            />
+            <Button icon={<DownloadOutlined />} onClick={exportCsv}>导出 CSV</Button>
+            <Button onClick={load}>刷新</Button>
+          </Space>
+        )}
       />
-    </Card>
+      <Card>
+        <Table
+          rowKey={(r, i) => String(i)}
+          dataSource={filtered}
+          columns={columns}
+          size="middle"
+          pagination={{ pageSize: 20, showSizeChanger: true }}
+        />
+      </Card>
+    </>
   )
 }

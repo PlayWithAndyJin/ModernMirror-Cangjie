@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Button, Card, Col, InputNumber, Popconfirm, Row, Statistic, Switch, Table, Tag, Typography, message } from 'antd'
 import { api, fmtBytes } from '../api'
+import PageHeader from '../PageHeader'
 
 const fmtTime = (t) => t ? new Date(t.replace(' ', 'T')).toLocaleString() : '-'
 
@@ -43,7 +44,7 @@ export default function Stats() {
 
   return (
     <>
-      <h2>缓存统计</h2>
+      <PageHeader title="缓存统计" />
       <Row gutter={16} style={{ marginBottom: 16 }}>
         <Col span={6}><Card><Statistic title="缓存文件数" value={s.total_files} /></Card></Col>
         <Col span={6}><Card><Statistic title="缓存总大小" value={fmtBytes(s.total_size)} /></Card></Col>

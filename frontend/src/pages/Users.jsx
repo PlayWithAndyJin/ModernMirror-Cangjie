@@ -5,6 +5,7 @@ import {
 } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { api } from '../api'
+import PageHeader from '../PageHeader'
 
 export default function Users() {
   const [users, setUsers] = useState([])
@@ -148,15 +149,17 @@ export default function Users() {
 
   return (
     <>
-      <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between' }}>
-        <h2 style={{ margin: 0 }}>用户管理</h2>
-        <Button
-          type="primary" icon={<PlusOutlined />}
-          onClick={() => setModal({})}
-        >
-          添加用户
-        </Button>
-      </div>
+      <PageHeader
+        title="用户管理"
+        extra={(
+          <Button
+            type="primary" icon={<PlusOutlined />}
+            onClick={() => setModal({})}
+          >
+            添加用户
+          </Button>
+        )}
+      />
       <Table rowKey="id" dataSource={users} columns={columns} />
       <Modal
         open={!!modal}

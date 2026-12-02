@@ -2,6 +2,7 @@ import React from 'react'
 import { Button, Card, Typography, theme } from 'antd'
 import { DownloadOutlined } from '@ant-design/icons'
 import { useThemeMode } from '../theme'
+import PageHeader from '../PageHeader'
 
 const { Text, Paragraph, Title } = Typography
 
@@ -56,8 +57,8 @@ export default function Docs() {
 
   return (
     <>
+      <PageHeader title="ModernMirror 使用文档" />
       <Card style={{ marginBottom: 16 }}>
-        <Title level={4} style={{ marginBottom: 8 }}>ModernMirror 使用文档</Title>
         <ol style={{ margin: 0, paddingLeft: 20 }}>
           {toc.map(([id, label]) => (
             <Li key={id}>

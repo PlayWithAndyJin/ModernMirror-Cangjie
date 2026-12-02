@@ -5,6 +5,7 @@ import {
 } from 'antd'
 import { CopyOutlined, DeleteOutlined, EditOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
 import { api, whoami } from '../api'
+import PageHeader from '../PageHeader'
 
 const typeColor = {
   pypi: 'gold', npm: 'green', raw: 'blue', go: 'cyan', maven: 'geekblue',
@@ -375,14 +376,14 @@ export default function Repos() {
 
   return (
     <>
-      <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between' }}>
-        <h2 style={{ margin: 0 }}>镜像仓库</h2>
-        {adm && (
+      <PageHeader
+        title="镜像仓库"
+        extra={adm && (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setModal('add')}>
             添加仓库
           </Button>
         )}
-      </div>
+      />
       {!adm && (
         <Typography.Paragraph type="secondary" style={{ marginTop: -6 }}>
           这里只显示你有下载权限或允许匿名下载的仓库。点击「配置」获取对应客户端的接入命令；如需更多仓库，请联系管理员在用户组权限中授权。

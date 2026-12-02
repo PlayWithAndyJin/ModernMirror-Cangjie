@@ -4,6 +4,7 @@ import {
 } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import { api } from '../api'
+import PageHeader from '../PageHeader'
 
 export default function SettingsPage({ user, isAdmin }) {
   const { token } = theme.useToken()
@@ -30,7 +31,7 @@ export default function SettingsPage({ user, isAdmin }) {
 
   return (
     <>
-      <h2>系统设置</h2>
+      <PageHeader title="系统设置" />
       {isAdmin ? (
         <Card title="登录与 MFA 策略" style={{ marginBottom: 16 }}>
           <p style={{ marginBottom: 6 }}><b>强制 MFA</b></p>

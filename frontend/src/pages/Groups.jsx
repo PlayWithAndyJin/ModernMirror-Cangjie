@@ -5,6 +5,7 @@ import {
 } from 'antd'
 import { InboxOutlined, PlusOutlined } from '@ant-design/icons'
 import { api } from '../api'
+import PageHeader from '../PageHeader'
 
 export default function Groups() {
   const { token } = theme.useToken()
@@ -171,13 +172,15 @@ export default function Groups() {
 
   return (
     <>
-      <div style={{ marginBottom: 16, display: 'flex', gap: 8 }}>
-        <h2 style={{ margin: 0, flex: 1 }}>用户组权限</h2>
-        <Space.Compact>
-          <Input id="fnm-group-name" placeholder="新组名称, 如 devteam" style={{ width: 220 }} />
-          <Button type="primary" onClick={addGroup} icon={<PlusOutlined />}>创建组</Button>
-        </Space.Compact>
-      </div>
+      <PageHeader
+        title="用户组权限"
+        extra={(
+          <Space.Compact>
+            <Input id="fnm-group-name" placeholder="新组名称, 如 devteam" style={{ width: 220 }} />
+            <Button type="primary" onClick={addGroup} icon={<PlusOutlined />}>创建组</Button>
+          </Space.Compact>
+        )}
+      />
       <Table rowKey="id" dataSource={groups} columns={columns} />
       <Modal
         open={!!group}

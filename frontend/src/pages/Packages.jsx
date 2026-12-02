@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Button, Card, Input, Modal, Popconfirm, Table, Tag, Upload, message } from 'antd'
 import { InboxOutlined } from '@ant-design/icons'
 import { api, whoami, fmtBytes } from '../api'
+import PageHeader from '../PageHeader'
 
 export default function Packages() {
   const [adm, setAdm] = React.useState(false)
@@ -99,19 +100,23 @@ export default function Packages() {
 
   return (
     <>
-      <div style={{ marginBottom: 16, display: 'flex', gap: 8 }}>
-        <h2 style={{ margin: 0, flex: 1 }}>私有包托管</h2>
-        <Input.Search
-          value={repo}
-          placeholder="按仓库名过滤 (留空显示全部)"
-          allowClear
-          style={{ width: 280 }}
-          onChange={(e) => setRepo(e.target.value)}
-          onSearch={(v) => search(v)}
-        />
-        <Button onClick={() => search('')}>显示全部</Button>
-        {adm && <Button type="primary" onClick={() => setUploadOpen(true)}>上传包</Button>}
-      </div>
+      <PageHeader
+        title="私有包托管"
+        extra={(
+          <>
+            <Input.Search
+              value={repo}
+              placeholder="按仓库名过滤 (留空显示全部)"
+              allowClear
+              style={{ width: 280 }}
+              onChange={(e) => setRepo(e.target.value)}
+              onSearch={(v) => search(v)}
+            />
+            <Button onClick={() => search('')}>显示全部</Button>
+            {adm && <Button type="primary" onClick={() => setUploadOpen(true)}>上传包</Button>}
+          </>
+        )}
+      />
       <Table rowKey="id" dataSource={data} columns={columns} size="middle" />
       <Modal
         open={uploadOpen}
