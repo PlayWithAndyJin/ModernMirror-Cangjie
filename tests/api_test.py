@@ -233,6 +233,41 @@ check("user cannot see unshared private repository", "hiddenapi" not in visible,
 call("DELETE", "/admin/repos/anonapi", None, TOKEN)
 call("DELETE", "/admin/repos/hiddenapi", None, TOKEN)
 
+# ---- 私有包上传与下载权限 ----
+boundary = "----ModernMirrorPkg"
+upload_body = (
+    "--" + boundary + "\r\n"
+    'Content-Disposition: form-data; name="file"; filename="demo-1.0.0.txt"\r\n'
+    "Content-Type: text/plain\r\n\r\n"
+    "hello-private\r\n"
+    "--" + boundary + "--\r\n"
+).encode()
+st, _, _ = call("POST", "/admin/packages/pkgapi", rawbody=upload_body, token=TOKEN,
+    headers={"Content-Type": "multipart/form-data; boundary=" + boundary})
+check("admin upload without can_upload denied", st == 403, st)
+
+st, _, _ = call("POST", "/admin/groups", {"name": "pkgops", "description": "package ops"}, TOKEN)
+st, _, groups = call("GET", "/admin/groups", None, TOKEN)
+pgid = next(g["id"] for g in groups if g["name"] == "pkgops")
+st, _, _ = call("POST", f"/admin/groups/{pgid}/members", {"username": "admin"}, TOKEN)
+check("add admin to pkgops", st == 200, st)
+st, _, _ = call("POST", f"/admin/groups/{pgid}/repos/pkgapi", {"can_download": True, "can_upload": True}, TOKEN)
+check("grant pkgapi to pkgops", st == 200, st)
+
+st, _, r = call("POST", "/admin/packages/pkgapi", rawbody=upload_body, token=TOKEN,
+    headers={"Content-Type": "multipart/form-data; boundary=" + boundary})
+check("admin upload with can_upload", st == 200, r)
+st, _, body = call("GET", "/pkg/pkgapi/demo-1.0.0.txt?token=" + TOKEN, raw=True)
+check("admin download with can_download", st == 200 and body == b"hello-private", (st, body[:32]))
+st, _, _ = call("GET", "/pkg/pkgapi/demo-1.0.0.txt", None, alice_token, raw=True)
+check("user without grant cannot download private package", st == 403, st)
+st, _, body = call("GET", "/simple/pkgapi?token=" + TOKEN, raw=True)
+check("private simple index lists package", st == 200 and b"demo-1.0.0.txt" in body, (st, body[:64]))
+
+st, _, _ = call("DELETE", "/admin/packages/pkgapi/demo-1.0.0.txt", None, TOKEN)
+check("delete private package", st == 200, st)
+call("DELETE", f"/admin/groups/{pgid}", None, TOKEN)
+
 # ---- admin reset mfa ----
 st, _, _ = call("POST", "/auth/mfa/disable", {"password": "alicepass3", "code": "000000"}, alice_token)
 check("mfa disable when not enabled rejected", st == 400, st)

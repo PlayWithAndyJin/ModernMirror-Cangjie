@@ -777,7 +777,7 @@ func adminUploadPackage(ctx: HttpContext, ip: String, repo: String): Unit {
         case Some(v) => v
         case None => throw HttpError(401, "login required")
     }
-    if (!(actor.isAdmin || canAccess(actor, repo, "can_upload"))) {
+    if (!canAccess(actor, repo, "can_upload")) {
         throw HttpError(403, "no upload permission on repo " + repo)
     }
     if (repo.isEmpty() || repo.startsWith(".") || repo.contains("/") ||
