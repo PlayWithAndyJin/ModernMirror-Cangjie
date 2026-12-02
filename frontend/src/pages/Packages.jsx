@@ -5,32 +5,44 @@ import { api, whoami, fmtBytes } from '../api'
 
 export default function Packages() {
   const [adm, setAdm] = React.useState(false)
-  const [data, setData] = useState([])
+  const [all, setAll] = useState([])
   const [repo, setRepo] = useState('')
   const [uploadRepo, setUploadRepo] = useState('')
   const [uploadOpen, setUploadOpen] = useState(false)
 
-  React.useEffect(() => { whoami().then((u) => setAdm(u?.role === 'admin')) }, [])
-
-  const load = async (r = repo) => {
-    setRepo(r)
+  const load = async () => {
     try {
-      const all = await api('/admin/packages')
-      all.sort((a, b) => b.id - a.id)
-      setData(r ? all.filter((x) => x.repo === r) : all)
-      if (r && all.every((x) => x.repo !== r)) {
-        message.info(`仓库 "${r}" 下暂无私有包`)
-      }
+      const list = await api('/admin/packages')
+      list.sort((a, b) => b.id - a.id)
+      setAll(list)
+      return list
     } catch (err) {
       message.error('加载私有包失败: ' + err.message)
-      setData([])
+      setAll([])
+      return []
+    }
+  }
+
+  React.useEffect(() => {
+    load()
+    whoami().then((u) => setAdm(u?.role === 'admin'))
+  }, [])
+
+  // 表格数据始终从完整列表派生, 避免过滤条件与数据不同步。
+  const data = repo ? all.filter((x) => x.repo === repo) : all
+
+  const search = async (r) => {
+    setRepo(r)
+    const list = await load()
+    if (r && list.every((x) => x.repo !== r)) {
+      message.info(`仓库 "${r}" 下暂无私有包`)
     }
   }
 
   const remove = async (r, f) => {
     await api(`/admin/packages/${r}/${f}`, { method: 'DELETE' })
     message.success('已删除')
-    load()
+    await load()
   }
 
   const upload = async ({ file, onSuccess, onError }) => {
@@ -52,7 +64,7 @@ export default function Packages() {
         message.success('上传成功')
         setUploadOpen(false)
         onSuccess(res, file)
-        loadRepoAfterUpload()
+        search(safeRepo)
       } else {
         let detail = await res.text()
         try { detail = JSON.parse(detail).detail || detail } catch (e) {}
@@ -63,13 +75,6 @@ export default function Packages() {
       message.error('上传失败: ' + err.message)
       onError(err, file)
     }
-  }
-
-  const loadRepoAfterUpload = async () => {
-    const r = uploadRepo.trim()
-    setRepo(r)
-    const all = await api('/admin/packages')
-    setData(all.filter((x) => x.repo === r))
   }
 
   const columns = [
@@ -97,19 +102,14 @@ export default function Packages() {
       <div style={{ marginBottom: 16, display: 'flex', gap: 8 }}>
         <h2 style={{ margin: 0, flex: 1 }}>私有包托管</h2>
         <Input.Search
+          value={repo}
           placeholder="按仓库名过滤 (留空显示全部)"
           allowClear
           style={{ width: 280 }}
-          onSearch={(v) => load(v)}
+          onChange={(e) => setRepo(e.target.value)}
+          onSearch={(v) => search(v)}
         />
-        <Button
-          onClick={() => {
-            setRepo('')
-            load('')
-          }}
-        >
-          显示全部
-        </Button>
+        <Button onClick={() => search('')}>显示全部</Button>
         {adm && <Button type="primary" onClick={() => setUploadOpen(true)}>上传包</Button>}
       </div>
       <Table rowKey="id" dataSource={data} columns={columns} size="middle" />
