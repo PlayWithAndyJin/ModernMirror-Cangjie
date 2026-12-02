@@ -10,7 +10,7 @@ const typeColor = {
   pypi: 'gold', npm: 'green', raw: 'blue', go: 'cyan', maven: 'geekblue',
   nuget: 'purple', rubygems: 'magenta', crates: 'volcano', conan: 'brown',
   pub: 'blue', hex: 'teal', hackage: 'cyan', cran: 'red',
-  luarocks: 'lime', cocoapods: 'orange'
+  luarocks: 'lime', cocoapods: 'orange', composer: 'volcano', helm: 'geekblue'
 }
 
 const TEMPLATES = [
@@ -31,7 +31,9 @@ const TEMPLATES = [
   { value: 'tmpl-hackage', label: 'Haskell Hackage', type: 'hackage', upstream: 'https://hackage.haskell.org' },
   { value: 'tmpl-cran', label: 'R CRAN', type: 'cran', upstream: 'https://cloud.r-project.org' },
   { value: 'tmpl-luarocks', label: 'Lua Rocks', type: 'luarocks', upstream: 'https://luarocks.org' },
-  { value: 'tmpl-cocoapods', label: 'CocoaPods CDN', type: 'cocoapods', upstream: 'https://cdn.cocoapods.org' }
+  { value: 'tmpl-cocoapods', label: 'CocoaPods CDN', type: 'cocoapods', upstream: 'https://cdn.cocoapods.org' },
+  { value: 'tmpl-composer', label: 'Composer (PHP Packagist)', type: 'composer', upstream: 'https://repo.packagist.org' },
+  { value: 'tmpl-helm', label: 'Helm Charts (cert-manager)', type: 'helm', upstream: 'https://charts.jetstack.io' }
 ]
 
 export default function Repos() {
@@ -340,6 +342,23 @@ export default function Repos() {
         lines.push(`source '${base}/'`)
         return lines.join('\n')
       }
+      case 'composer': {
+        const repoUrl = anon ? base : `${window.location.protocol}//<用户名>:${token}@${host}/proxy/${repo.name}`
+        return [
+          `composer config --global repositories.modernmirror composer "${repoUrl}"`,
+          '# 如需全部依赖都走镜像, 可禁用官方 Packagist:',
+          'composer config --global repositories.packagist false',
+          'composer install'
+        ].join('\n')
+      }
+      case 'helm': {
+        const cred = anon ? '' : ` --username modernmirror --password "${token}"`
+        return [
+          `helm repo add modernmirror "${base}"${cred}`,
+          'helm repo update',
+          'helm install my-release modernmirror/<chart>'
+        ].join('\n')
+      }
       default: {
         const lines = ['# 通用代理地址', base]
         if (!anon) {
@@ -418,6 +437,8 @@ export default function Repos() {
                 { value: 'cran', label: 'CRAN (R)' },
                 { value: 'luarocks', label: 'LuaRocks' },
                 { value: 'cocoapods', label: 'CocoaPods' },
+                { value: 'composer', label: 'Composer (PHP)' },
+                { value: 'helm', label: 'Helm Charts' },
                 { value: 'raw', label: '通用文件 (apt、yum 等)' }
               ]}
             />

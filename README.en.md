@@ -29,8 +29,8 @@ One entry point for every package source in your network, with local caching, ac
 
 ### Ecosystems and protocols
 
-- **15 ecosystems**: PyPI, npm, Go Modules, Maven/Gradle, NuGet, RubyGems, Crates, Conan, Dart pub, Hex, Hackage, CRAN, LuaRocks, CocoaPods, and file-based apt/apk/dnf/pacman repositories
-- **Metadata URL rewriting**: `files.pythonhosted.org` in PyPI simple indexes, npm `dist.tarball`, pub `archive_url`, crates `config.json.dl`, and NuGet v3 `@id` values are rewritten to this proxy; crates download paths map to `static.crates.io`
+- **17 ecosystems**: PyPI, npm, Go Modules, Maven/Gradle, NuGet, RubyGems, Crates, Conan, Dart pub, Hex, Hackage, CRAN, LuaRocks, CocoaPods, Composer, Helm, and file-based apt/apk/dnf/pacman repositories
+- **Metadata URL rewriting**: `files.pythonhosted.org` in PyPI simple indexes, npm `dist.tarball`, pub `archive_url`, crates `config.json.dl`, NuGet v3 `@id`, Composer `dist.url`, and Helm `index.yaml` chart URLs are rewritten to this proxy; crates download paths map to `static.crates.io`
 - **Cross-host redirects and SNI**: up to five 302 hops are followed server-side, rebuilding the TLS client with the target host's SNI, which covers NuGet/CDN cross-origin redirects
 - **Private packages**: upload, direct download, and a PEP 503 simple index, with independent authentication for private package APIs
 
@@ -49,7 +49,7 @@ One entry point for every package source in your network, with local caching, ac
 - **Cache governance**: per-repository quotas with LRU eviction by `last_hit_at`/`hits`, plus retention cleanup and a daily scheduled cleanup
 - **Statistics and API docs**: per-repository hit rate, file count, and disk usage, with built-in `/docs`, `/redoc`, and `/openapi.json`
 - **Single executable and SQLite WAL**: no external services; metadata and cache are separate, and SQLite runs in WAL mode with a 30-second busy timeout
-- **Built-in onboarding docs and AI skill**: the web docs cover 15 client configurations, and `/skill/modernmirror-config/SKILL.md` lets AI tools configure or roll back clients
+- **Built-in onboarding docs and AI skill**: the web docs cover 17 client configurations, and `/skill/modernmirror-config/SKILL.md` lets AI tools configure or roll back clients
 
 ## Screenshots
 
@@ -319,17 +319,33 @@ go get example.com/module@latest
 </mirror>
 ```
 
+**Composer** (upstream `https://repo.packagist.org`)
+
+```bash
+composer config --global repositories.modernmirror composer "http://mm:<API_KEY>@HOST:8800/proxy/composer"
+composer config --global repositories.packagist false
+composer install
+```
+
+**Helm Charts** (upstream must be an HTTPS repository serving `index.yaml`)
+
+```bash
+helm repo add modernmirror "http://HOST:8800/proxy/helm" --username mm --password "<API_KEY>"
+helm repo update
+helm install demo modernmirror/<chart>
+```
+
 **apt**
 
 ```bash
 deb http://mm:<API_KEY>@HOST:8800/proxy/debian bookworm main
 ```
 
-NuGet, RubyGems, Crates, Conan, pub, Hex, Hackage, CRAN, LuaRocks and CocoaPods are covered by the built-in docs page; the "Client config" button on each repository row generates a ready-to-copy command for that repository type.
+NuGet, RubyGems, Crates, Conan, pub, Hex, Hackage, CRAN, LuaRocks, CocoaPods, Composer and Helm are covered by the built-in docs page; the "Client config" button on each repository row generates a ready-to-copy command for that repository type.
 
 ### Response rewriting
 
-The server rewrites npm `dist.tarball`, pub `archive_url`, crates `config.json.dl` and NuGet v3 service-index `@id` values back to this proxy, so package files also flow through the cache. For crates use `https://index.crates.io` as the upstream (the generated `config.json` includes `auth-required` based on the anonymous setting). For NuGet use `https://api.nuget.org`; cross-host 302 redirects are followed server-side.
+The server rewrites npm `dist.tarball`, pub `archive_url`, crates `config.json.dl`, NuGet v3 service-index `@id`, Composer `dist.url` and Helm `index.yaml` chart URLs back to this proxy, so package files also flow through the cache. For crates use `https://index.crates.io` as the upstream (the generated `config.json` includes `auth-required` based on the anonymous setting). For NuGet use `https://api.nuget.org`; cross-host 302 redirects are followed server-side. Composer archives and Helm charts hosted on GitHub Releases or other cross-origin hosts are fetched through `/proxy/<repo>/dist/<host>/<path>` so they are cached too; Helm repositories that only publish OCI URLs are out of scope.
 
 See the built-in documentation page for more clients, or use `skills/SKILL.md` to let an AI tool configure and roll back the settings.
 

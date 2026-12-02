@@ -1,4 +1,4 @@
-"""代理缓存 配额与清理的端到端测试 需要可访问公网 npm 源
+"""代理缓存 配额与清理的端到端测试 需要可访问公网 npm、Composer 与 Helm 源
 
 用法 先启动一个空数据目录的服务 再执行
 MM_BASE=http://127.0.0.1:8899 python3 tests/proxy_test.py
@@ -156,6 +156,43 @@ check("anonymous crates auth-required false",
 st, h, body = call("GET", "/proxy/cratesanon/crates/serde/1.0.0/download", None, None, raw=True)
 check("crates download mapped to static", st == 200 and len(body) > 1000, (st, len(body)))
 
+# --- Composer: p2 元数据里的 dist.url 改写, 归档经 /dist/ 路径进入缓存
+st, _, _ = call("POST", "/admin/repos", {"name": "composer", "type": "composer",
+    "upstream": "https://repo.packagist.org", "anonymous": True}, TOKEN)
+check("create composer repo", st == 200, st)
+st, _, root = call("GET", "/proxy/composer/packages.json", None, None)
+metadata_url = root.get("metadata-url", "") if isinstance(root, dict) else ""
+check("composer packages.json rewritten",
+      st == 200 and metadata_url.startswith(BASE + "/proxy/composer/p2/"),
+      (st, metadata_url))
+st, _, meta = call("GET", "/proxy/composer/p2/monolog/monolog.json", None, None)
+versions = meta.get("packages", {}).get("monolog/monolog", []) if isinstance(meta, dict) else []
+dist_url = versions[0].get("dist", {}).get("url", "") if versions else ""
+source_url = versions[0].get("source", {}).get("url", "") if versions else ""
+check("composer dist rewritten",
+      dist_url.startswith(BASE + "/proxy/composer/dist/api.github.com/"), dist_url)
+check("composer source left untouched", source_url.startswith("https://github.com/"), source_url)
+if dist_url.startswith(BASE):
+    st, h, body = call("GET", dist_url[len(BASE):], None, None, raw=True)
+    check("composer dist cached", st == 200 and body[:2] == b"PK", (st, body[:2]))
+
+# --- Helm: index.yaml 的图表地址改写, 图表经代理进入缓存
+st, _, _ = call("POST", "/admin/repos", {"name": "helmt", "type": "helm",
+    "upstream": "https://helm.elastic.co", "anonymous": True}, TOKEN)
+check("create helm repo", st == 200, st)
+st, _, index = call("GET", "/proxy/helmt/index.yaml", None, None, raw=True)
+check("helm index served", st == 200 and len(index) > 1000, (st, len(index)))
+check("helm urls rewritten",
+      (BASE + "/proxy/helmt/helm/").encode() in index and
+      b"https://helm.elastic.co/helm/" not in index, index[:120])
+m = re.search(rb"- (http://[^\s]+\.tgz)", index)
+if m and m.group(1).decode().startswith(BASE):
+    chart_url = m.group(1).decode()
+    st, h, body = call("GET", chart_url[len(BASE):], None, None, raw=True)
+    check("helm chart cached", st == 200 and body[:2] == b"\x1f\x8b", (st, body[:2]))
+else:
+    check("helm chart cached", False, "no rewritten chart url in index")
+
 # stats should show cached entry
 st, _, stats = call("GET", "/admin/stats", None, TOKEN)
 check("stats has npm entry", any(r["repo"] == "npm" for r in stats["per_repo"]), stats["per_repo"])
@@ -188,7 +225,8 @@ st, _, stats = call("GET", "/admin/stats", None, TOKEN)
 check("cleanup leaves zero files", stats["total_files"] == 0, stats["total_files"])
 
 # delete repos
-for name in ["npmq", "broken", "anonnpm", "cratestest", "cratesanon", "pypitest"]:
+for name in ["npmq", "broken", "anonnpm", "cratestest", "cratesanon", "pypitest",
+             "composer", "helmt"]:
     st, _, _ = call("DELETE", f"/admin/repos/{name}", None, TOKEN)
     check("delete repo " + name, st == 200, st)
 

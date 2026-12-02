@@ -144,11 +144,14 @@ export default function Docs() {
           <Li>conan: <Text code>conan remote add</Text> 指向代理, 再用 <Text code>conan remote login</Text> 写入账号。</Li>
           <Li>pub: <Text code>PUB_HOSTED_URL</Text> 指向代理, 令牌用 <Text code>dart pub token add</Text> 写入(按主机保存)。</Li>
           <Li>hex: <Text code>mix hex.repo add</Text> 需要同时提供 hex.pm 公钥与 auth-key。</Li>
+          <Li>composer: <Text code>composer config --global repositories.modernmirror composer</Text> 指向 <Text code>/proxy/仓库/</Text>, 上游设为 <Text code>https://repo.packagist.org</Text>; 需要鉴权时把用户名与密钥写入仓库地址, 或使用 Composer 的 <Text code>http-basic</Text> 配置。</Li>
+          <Li>helm: <Text code>helm repo add</Text> 指向 <Text code>/proxy/仓库</Text>, 上游应为提供 <Text code>index.yaml</Text> 的 HTTPS 仓库; 图表地址在 GitHub Releases 等跨主机场景同样会改写回代理。仅提供 OCI 地址的仓库不在代理范围内。</Li>
           <Li>hackage、cran、luarocks、cocoapods 与通用文件(apt、apk、dnf、pacman)分别按各自配置项指向代理地址即可。</Li>
         </ol>
         <Paragraph type="secondary">
           服务端会把 pypi 索引里的 <Text code>files.pythonhosted.org</Text>、npm 的 <Text code>dist.tarball</Text>、
-          pub 的 <Text code>archive_url</Text>、crates 的 <Text code>config.json</Text> 与 NuGet v3 服务索引里的绝对地址改写回本代理,
+          pub 的 <Text code>archive_url</Text>、crates 的 <Text code>config.json</Text>、NuGet v3 服务索引里的绝对地址、
+          Composer 的 <Text code>dist.url</Text> 与 Helm <Text code>index.yaml</Text> 的图表地址改写回本代理,
           因此这些生态的包文件也会真正经过缓存; 其余生态本身返回的就是相对路径。
           镜像仓库页面每一行的「客户端配置」按钮会按类型生成可直接复制的命令。
         </Paragraph>
@@ -285,7 +288,7 @@ sha256sum demo.whl`}</Code>
 
       <div style={{ padding: '8px 4px 24px', textAlign: 'center' }}>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          ModernMirror 使用文档 v1.1.25
+          ModernMirror 使用文档 v1.1.26
         </Typography.Text>
       </div>
     </>

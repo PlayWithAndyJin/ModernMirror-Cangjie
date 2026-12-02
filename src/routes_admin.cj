@@ -477,7 +477,8 @@ func adminRevokeRepo(ctx: HttpContext, ip: String, rawGid: String, repo: String)
 }
 
 let REPO_TYPES = ["pypi", "npm", "raw", "go", "maven", "nuget", "rubygems",
-    "crates", "conan", "pub", "hex", "hackage", "cran", "luarocks", "cocoapods"]
+    "crates", "conan", "pub", "hex", "hackage", "cran", "luarocks", "cocoapods",
+    "composer", "helm"]
 
 func validRepoType(value: String): Bool {
     for (item in REPO_TYPES) {
@@ -566,7 +567,7 @@ func adminAddRepo(ctx: HttpContext, ip: String): Unit {
     let body = readJsonBody(ctx.request)
     let rtype = jsonGetString(body, "type")
     if (!validRepoType(rtype)) {
-        throw HttpError(400, "type must be pypi/npm/raw/go/maven/nuget/rubygems/crates/conan/pub/hex/hackage/cran/luarocks/cocoapods")
+        throw HttpError(400, "type must be pypi/npm/raw/go/maven/nuget/rubygems/crates/conan/pub/hex/hackage/cran/luarocks/cocoapods/composer/helm")
     }
     let upstream = jsonGetString(body, "upstream")
     if (!upstream.startsWith("https://")) {

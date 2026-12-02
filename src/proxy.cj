@@ -483,12 +483,271 @@ func rewriteCratesConfig(raw: String, base: String, needAuth: Bool): String {
     }
 }
 
+// Composer 的 dist 归档与 Helm 的图表常托管在 GitHub、GitLab 等与元数据不同的主机上。
+// 只允许这些常见归档主机, 以及管理员为该仓库配置的上游主机, 避免 /proxy 变成任意地址代理。
+let DIST_HOSTS = [
+    "api.github.com", "codeload.github.com", "github.com",
+    "objects.githubusercontent.com", "raw.githubusercontent.com",
+    "gitlab.com", "bitbucket.org", "api.bitbucket.org"
+]
+
+func validHostName(host: String): Bool {
+    if (host.isEmpty() || host.size > 253) {
+        return false
+    }
+    let bytes = host.toArray()
+    var prevDot = false
+    var i: Int64 = 0
+    while (i < bytes.size) {
+        let b = Int64(bytes[i])
+        let ok = (b >= 48 && b <= 57) || (b >= 65 && b <= 90) ||
+            (b >= 97 && b <= 122) || b == 45 || b == 46
+        if (!ok) {
+            return false
+        }
+        if (b == 46) {
+            if (i == 0 || i == bytes.size - 1 || prevDot) {
+                return false
+            }
+            prevDot = true
+        } else {
+            prevDot = false
+        }
+        i = i + 1
+    }
+    return true
+}
+
+func hostOf(url: String): String {
+    match (url.indexOf("://")) {
+        case Some(s) =>
+            let rest = url[s + 3..]
+            var end = rest.size
+            match (rest.indexOf("/")) {
+                case Some(i) => end = i
+                case None => ()
+            }
+            var authority = rest[0..end]
+            match (authority.lastIndexOf("@")) {
+                case Some(i) => authority = authority[i + 1..]
+                case None => ()
+            }
+            match (authority.indexOf(":")) {
+                case Some(i) => authority = authority[0..i]
+                case None => ()
+            }
+            return authority.toAsciiLower()
+        case None => return ""
+    }
+}
+
+func distHostAllowed(host: String, repoRow: DbRow): Bool {
+    if (!validHostName(host)) {
+        return false
+    }
+    for (item in DIST_HOSTS) {
+        if (item == host) {
+            return true
+        }
+    }
+    // 私有 Satis 等场景: 允许与仓库上游同主机的归档地址。
+    for (u in upstreamUrls(repoRow)) {
+        if (hostOf(u) == host) {
+            return true
+        }
+    }
+    return false
+}
+
+// /proxy/<repo>/dist/<主机>/<路径> 映射回 https://<主机>/<路径>
+func distTarget(repoRow: DbRow, subPath: String): Option<String> {
+    if (!subPath.startsWith("dist/")) {
+        return None
+    }
+    let rest = subPath[5..]
+    let slash = match (rest.indexOf("/")) {
+        case Some(i) => i
+        case None => return None
+    }
+    let host = rest[0..slash].toAsciiLower()
+    let path = rest[slash + 1..]
+    if (path.isEmpty() || !distHostAllowed(host, repoRow)) {
+        return None
+    }
+    return Some("https://" + host + "/" + path)
+}
+
+func proxyTargets(repoRow: DbRow, subPath: String): ArrayList<String> {
+    let out = ArrayList<String>()
+    let rtype = vText(repoRow, "type")
+    if ((rtype == "composer" || rtype == "helm") && subPath.startsWith("dist/")) {
+        match (distTarget(repoRow, subPath)) {
+            case Some(target) =>
+                out.add(target)
+                return out
+            case None =>
+                throw HttpError(400, "invalid dist path")
+        }
+    }
+    for (base in proxyUpstreamBases(repoRow, subPath)) {
+        out.add(base + "/" + subPath)
+    }
+    return out
+}
+
+func proxyDistUrl(url: String, base: String, repoRow: DbRow): Option<String> {
+    if (!url.startsWith("https://")) {
+        return None
+    }
+    let rest = url[8..]
+    let slash = match (rest.indexOf("/")) {
+        case Some(i) => i
+        case None => return None
+    }
+    let host = rest[0..slash].toAsciiLower()
+    let path = rest[slash + 1..]
+    if (path.isEmpty() || !distHostAllowed(host, repoRow)) {
+        return None
+    }
+    return Some(base + "/dist/" + host + "/" + path)
+}
+
+// 只改写 dist.url, 保留 homepage 与 source 等原始地址。
+func rewriteComposerValue(value: JsonValue, base: String, repoRow: DbRow): Bool {
+    var changed = false
+    match (value.kind()) {
+        case JsonKind.JsObject =>
+            let obj = value.asObject()
+            match (obj.get("dist")) {
+                case Some(dist) =>
+                    match (dist.kind()) {
+                        case JsonKind.JsObject =>
+                            let d = dist.asObject()
+                            match (d.get("url")) {
+                                case Some(u) =>
+                                    match (u.kind()) {
+                                        case JsonKind.JsString =>
+                                            match (proxyDistUrl(u.asString().getValue(), base, repoRow)) {
+                                                case Some(mapped) =>
+                                                    d.put("url", jStr(mapped))
+                                                    changed = true
+                                                case None => ()
+                                            }
+                                        case _ => ()
+                                    }
+                                case None => ()
+                            }
+                        case _ => ()
+                    }
+                case None => ()
+            }
+            for ((_, child) in obj.getFields()) {
+                if (rewriteComposerValue(child, base, repoRow)) {
+                    changed = true
+                }
+            }
+        case JsonKind.JsArray =>
+            for (item in value.asArray().getItems()) {
+                if (rewriteComposerValue(item, base, repoRow)) {
+                    changed = true
+                }
+            }
+        case _ => ()
+    }
+    return changed
+}
+
+func rewriteComposerMetadata(raw: String, base: String, repoRow: DbRow): String {
+    match (jsonParseObject(raw)) {
+        case Some(obj) =>
+            rewriteComposerValue(obj, base, repoRow)
+            let out = compactJson(obj)
+            // metadata-url、providers-url 等仍指向 repo.packagist.org
+            return out.replace("https://repo.packagist.org", base)
+        case None =>
+            return raw.replace("https://repo.packagist.org", base)
+    }
+}
+
+func rewriteHelmUrls(line: String, base: String, repoRow: DbRow): String {
+    var out = line
+    let urls = upstreamUrls(repoRow)
+    // 同一上游下的图表地址直接映射回代理
+    for (u in urls) {
+        out = out.replace(u, base)
+    }
+    // GitHub Releases 等跨主机图表走 dist 路径, 同样进入缓存
+    for (host in DIST_HOSTS) {
+        out = out.replace("https://" + host + "/", base + "/dist/" + host + "/")
+    }
+    for (u in urls) {
+        let host = hostOf(u)
+        if (!host.isEmpty()) {
+            out = out.replace("https://" + host + "/", base + "/dist/" + host + "/")
+        }
+    }
+    return out
+}
+
+// 只改写 Helm index.yaml 中 urls 列表里的图表地址, 避免影响 home、icon 等字段。
+func rewriteHelmIndex(raw: String, base: String, repoRow: DbRow): String {
+    let sb = StringBuilder()
+    let lines = raw.split("\n")
+    var inUrls = false
+    var urlsIndent: Int64 = 0
+    var i: Int64 = 0
+    while (i < lines.size) {
+        let line = lines[i]
+        if (i > 0) {
+            sb.append("\n")
+        }
+        let bytes = line.toArray()
+        var indent: Int64 = 0
+        while (indent < bytes.size && Int64(bytes[indent]) == 32) {
+            indent = indent + 1
+        }
+        let trimmed = line.trimAscii()
+        var handled = false
+        if (inUrls) {
+            if (trimmed.isEmpty()) {
+                sb.append(line)
+                handled = true
+            } else if (trimmed.startsWith("-")) {
+                sb.append(rewriteHelmUrls(line, base, repoRow))
+                handled = true
+            } else if (indent <= urlsIndent) {
+                inUrls = false
+            } else {
+                sb.append(line)
+                handled = true
+            }
+        }
+        if (!handled) {
+            if (trimmed.startsWith("urls:")) {
+                inUrls = true
+                urlsIndent = indent
+                sb.append(rewriteHelmUrls(line, base, repoRow))
+            } else {
+                sb.append(line)
+            }
+        }
+        i = i + 1
+    }
+    return sb.toString()
+}
+
 func needsProxyRewrite(repoRow: DbRow, path: String, contentType: String): Bool {
     let rtype = vText(repoRow, "type")
     let ct = contentType.toAsciiLower()
     if (rtype == "pypi") {
         // simple 索引是 HTML, JSON API 也可能被前端工具使用
         return ct.contains("html") || ct.contains("json")
+    }
+    if (rtype == "composer") {
+        return ct.contains("json") || path.endsWith(".json")
+    }
+    if (rtype == "helm") {
+        return path.endsWith("index.yaml")
     }
     if (rtype != "npm" && rtype != "pub" && rtype != "nuget" && rtype != "crates") {
         return false
@@ -516,6 +775,10 @@ func rewriteProxyFile(ctx: HttpContext, repoRow: DbRow, repoName: String, path: 
         var out = text
         if (rtype == "crates") {
             out = rewriteCratesConfig(text, base, vInt(repoRow, "anonymous") != 1)
+        } else if (rtype == "composer") {
+            out = rewriteComposerMetadata(text, base, repoRow)
+        } else if (rtype == "helm") {
+            out = rewriteHelmIndex(text, base, repoRow)
         } else {
             if (rtype == "pypi") {
                 out = out.replace("https://files.pythonhosted.org", base)
@@ -558,10 +821,7 @@ func handleProxy(ctx: HttpContext, ip: String, path: String, head: Bool): Unit {
     let subPath = joinSegments(parts, 2)
     let repoRow = getRepo(repo)
     requireProxyAccess(ctx, ip, repo, repoRow)
-    let urls = ArrayList<String>()
-    for (base in proxyUpstreamBases(repoRow, subPath)) {
-        urls.add(base + "/" + subPath)
-    }
+    let urls = proxyTargets(repoRow, subPath)
     let range = headerOrEmpty(ctx.request, "range")
     let userAgent = headerOrEmpty(ctx.request, "user-agent")
     if (head) {

@@ -29,8 +29,8 @@
 
 ### 生态与协议
 
-- **15 种生态**：PyPI、npm、Go Modules、Maven 与 Gradle、NuGet、RubyGems、Crates、Conan、Dart pub、Hex、Hackage、CRAN、LuaRocks、CocoaPods 与 apt、apk、dnf、pacman 文件型源
-- **元数据地址改写**：PyPI simple 索引的 `files.pythonhosted.org`、npm `dist.tarball`、pub `archive_url`、crates `config.json.dl` 与 NuGet v3 `@id` 统一改写回代理；crates 包路径映射到 `static.crates.io`
+- **17 种生态**：PyPI、npm、Go Modules、Maven 与 Gradle、NuGet、RubyGems、Crates、Conan、Dart pub、Hex、Hackage、CRAN、LuaRocks、CocoaPods、Composer、Helm 与 apt、apk、dnf、pacman 文件型源
+- **元数据地址改写**：PyPI simple 索引的 `files.pythonhosted.org`、npm `dist.tarball`、pub `archive_url`、crates `config.json.dl`、NuGet v3 `@id`、Composer `dist.url` 与 Helm `index.yaml` 图表地址统一改写回代理；crates 包路径映射到 `static.crates.io`
 - **跨主机重定向与 SNI**：服务端手动跟随最多 5 次 302，每个跳转目标按自身主机重建 TLS 客户端并设置 SNI，覆盖 NuGet 与 CDN 等跨域场景
 - **私有包托管**：支持上传、直接下载与 PEP 503 简单索引，私有包接口独立鉴权
 
@@ -50,7 +50,7 @@
 - **统计与接口文档**：按仓库统计命中率、文件数与占用空间，内置 `/docs`、`/redoc` 与 `/openapi.json`
 - **单可执行文件与 SQLite WAL**：无外部服务依赖，元数据与缓存分离，数据库开启 WAL 与 30 秒忙等待
 - **深色模式**：管理界面支持浅色、深色与跟随系统，偏好保存在浏览器本地，登录页与主界面同步生效
-- **内置接入文档与 AI 技能**：Web 文档覆盖 15 类客户端配置，`/skill/modernmirror-config/SKILL.md` 可供 AI 工具直接读取并执行配置或回滚
+- **内置接入文档与 AI 技能**：Web 文档覆盖 17 类客户端配置，`/skill/modernmirror-config/SKILL.md` 可供 AI 工具直接读取并执行配置或回滚
 
 ## 界面预览
 
@@ -327,17 +327,33 @@ go get example.com/module@latest
 </server>
 ```
 
+**Composer**（上游设为 `https://repo.packagist.org`）
+
+```bash
+composer config --global repositories.modernmirror composer "http://mm:<API_KEY>@HOST:8800/proxy/composer"
+composer config --global repositories.packagist false
+composer install
+```
+
+**Helm Charts**（上游为提供 `index.yaml` 的 HTTPS 仓库）
+
+```bash
+helm repo add modernmirror "http://HOST:8800/proxy/helm" --username mm --password "<API_KEY>"
+helm repo update
+helm install demo modernmirror/<chart>
+```
+
 **apt**（开启匿名下载后可直接使用）
 
 ```bash
 deb http://HOST:8800/proxy/debian bookworm main
 ```
 
-NuGet、RubyGems、Crates、Conan、pub、Hex、Hackage、CRAN、LuaRocks、CocoaPods 等其余生态的配置见内置文档页；「镜像仓库」页每一行的「客户端配置」按钮会按仓库类型生成可直接复制的命令。
+NuGet、RubyGems、Crates、Conan、pub、Hex、Hackage、CRAN、LuaRocks、CocoaPods、Composer、Helm 等其余生态的配置见内置文档页；「镜像仓库」页每一行的「客户端配置」按钮会按仓库类型生成可直接复制的命令。
 
 ### 响应改写
 
-服务端会把 npm 的 `dist.tarball`、pub 的 `archive_url`、crates 的 `config.json.dl` 和 NuGet v3 服务索引的 `@id` 改写为当前代理地址，包文件因此也会经过代理并进入缓存。crates 需要把上游设为 `https://index.crates.io`，`config.json` 会按仓库是否允许匿名写入 `auth-required`；NuGet 上游设为 `https://api.nuget.org` 即可，跨域 302 会在服务端跟随。
+服务端会把 npm 的 `dist.tarball`、pub 的 `archive_url`、crates 的 `config.json.dl`、NuGet v3 服务索引的 `@id`、Composer 的 `dist.url` 与 Helm `index.yaml` 的图表地址改写为当前代理地址，包文件因此也会经过代理并进入缓存。crates 需要把上游设为 `https://index.crates.io`，`config.json` 会按仓库是否允许匿名写入 `auth-required`；NuGet 上游设为 `https://api.nuget.org` 即可，跨域 302 会在服务端跟随。Composer 归档与 Helm 图表若位于 GitHub Releases 等跨主机地址，会通过 `/proxy/仓库/dist/主机/路径` 继续经过缓存；仅提供 OCI 地址的 Helm 仓库不在代理范围内。
 
 更完整的客户端配置见内置文档页，或使用 `skills/SKILL.md` 让 AI 工具自动完成配置与回滚。
 

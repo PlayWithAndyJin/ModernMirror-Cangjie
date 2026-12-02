@@ -1,6 +1,6 @@
 ---
 name: modernmirror-config
-description: 将本机的 pip、npm、Go、Maven 与 Gradle、apt 与 yum 等软件源配置为指向用户自建的 ModernMirror 镜像缓存服务, 含备份与回滚; 也可协助管理员生成成员批量导入模板并执行导入。当用户要求把本机软件源切换到 ModernMirror、配置内部镜像源, 或批量导入成员时使用。
+description: 将本机的 pip、npm、Go、Maven 与 Gradle、Composer、Helm、apt 与 yum 等软件源配置为指向用户自建的 ModernMirror 镜像缓存服务, 含备份与回滚; 也可协助管理员生成成员批量导入模板并执行导入。当用户要求把本机软件源切换到 ModernMirror、配置内部镜像源, 或批量导入成员时使用。
 ---
 
 # ModernMirror 本机软件源配置
@@ -41,6 +41,8 @@ description: 将本机的 pip、npm、Go、Maven 与 Gradle、apt 与 yum 等软
 - **Conan**: `conan remote add <名> "http://$HOST:$PORT/proxy/<仓库>" --insecure`, 再 `conan remote login` 写入凭据。
 - **pub**: `export PUB_HOSTED_URL="http://$HOST:$PORT/proxy/<仓库>"`, 令牌用 `dart pub token add $HOST:$PORT`。
 - **Hex**: `mix hex.repo add <名> "http://$HOST:$PORT/proxy/<仓库>" --public-key hex.pm.pem --auth-key "$TOKEN"`。
+- **Composer**: `composer config --global repositories.modernmirror composer "http://任意用户名:$TOKEN@$HOST:$PORT/proxy/<仓库>"`; 建议再执行 `composer config --global repositories.packagist false` 让全部依赖走镜像; 上游用 `https://repo.packagist.org`。
+- **Helm**: `helm repo add <名> "http://$HOST:$PORT/proxy/<仓库>" --username modernmirror --password "$TOKEN"`, 再执行 `helm repo update`; 上游须是提供 `index.yaml` 的 HTTPS 仓库, 仅发布 OCI 地址的仓库不支持。
 - **Hackage、CRAN、LuaRocks、CocoaPods 与 apt**: 按各自配置项把源地址指向代理; CocoaPods 在 HTTP 下必须使用匿名仓库。
 - 回滚时恢复修改前的备份文件。
 
