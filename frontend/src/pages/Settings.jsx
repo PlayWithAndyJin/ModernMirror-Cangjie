@@ -104,7 +104,7 @@ function BrandingCard() {
           <img
             src={logo}
             alt="团队 Logo"
-            style={{ maxHeight: 96, maxWidth: 240, objectFit: 'contain' }}
+            style={{ width: 200, height: 96, objectFit: 'contain' }}
           />
         ) : (
           <Typography.Text type="secondary">未设置, 登录页暂时只显示默认标题</Typography.Text>
