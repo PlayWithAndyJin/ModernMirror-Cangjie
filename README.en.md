@@ -127,7 +127,7 @@ Linux and macOS can be deployed directly. Native Windows builds are not supporte
 | System | Architecture | Status |
 |---|---|---|
 | Linux | x86_64 | Supported |
-| Linux | aarch64 | Supported, tested on fnOS |
+| Linux | aarch64 | Supported |
 | macOS | arm64 | Supported, tested |
 | macOS | x86_64 | Configured, not tested |
 | Windows | x86_64 | No native build yet, use WSL2 |

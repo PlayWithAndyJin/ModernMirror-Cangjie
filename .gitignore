@@ -29,5 +29,4 @@ target/
 runtime/
 *.o
 *.a
-*.fpk
 *.tgz
