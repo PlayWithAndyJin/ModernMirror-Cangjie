@@ -56,7 +56,7 @@ export default function LoginCard({ onLogin, onMfa, busy, setBusy }) {
               <img
                 src={logo}
                 alt="团队 Logo"
-                style={{ maxHeight: 72, maxWidth: '100%', objectFit: 'contain' }}
+                style={{ maxHeight: 120, maxWidth: '100%', objectFit: 'contain' }}
               />
             </div>
           ) : null}
