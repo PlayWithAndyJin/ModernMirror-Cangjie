@@ -367,6 +367,11 @@ export function MfaMyCard({ user }) {
           </div>
         </div>
       ) : null}
+      <Typography.Paragraph style={{ marginBottom: 8 }}>
+        <Button onClick={setup} disabled={!!state.secret}>
+          {state.secret ? '已生成密钥 (未生效)' : '生成密钥'}
+        </Button>
+      </Typography.Paragraph>
       <Input
         style={{ maxWidth: 240, marginRight: 8, marginBottom: 8 }}
         placeholder="输入 6 位动态码"
@@ -380,13 +385,6 @@ export function MfaMyCard({ user }) {
       }}>
         确认开启
       </Button>
-      <Typography.Paragraph style={{ marginTop: 8 }}>
-        <Typography.Text>
-          <Button onClick={setup} disabled={!!state.secret}>
-            {state.secret ? '已生成密钥 (未生效)' : '生成密钥'}
-          </Button>
-        </Typography.Text>
-      </Typography.Paragraph>
     </Card>
   )
 }
