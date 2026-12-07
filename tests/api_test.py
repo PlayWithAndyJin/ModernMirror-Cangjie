@@ -292,6 +292,37 @@ check("get settings", st == 200, st)
 st, _, s = call("PUT", "/admin/settings?mfa_enforced=0&cleanup_enabled=1&cache_retention_days=15", None, TOKEN)
 check("settings update cache days", st == 200 and s["cache_retention_days"] == 15, s)
 
+# ---- 团队 Logo ----
+st, _, b = call("GET", "/branding")
+check("public branding starts empty", st == 200 and b.get("logo") == "", b)
+
+def upload_logo(content, token):
+    boundary = "----mmlogoboundary"
+    body = (
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="file"; filename="logo.png"\r\n'
+        "Content-Type: image/png\r\n\r\n"
+    ).encode() + content + f"\r\n--{boundary}--\r\n".encode()
+    return call("POST", "/admin/settings/logo", None, token,
+        headers={"Content-Type": "multipart/form-data; boundary=" + boundary}, rawbody=body)
+
+png = b"\x89PNG\r\n\x1a\n" + b"test-logo"
+st, _, _ = upload_logo(png, None)
+check("logo upload requires login", st == 401, st)
+st, d = login("alice", "alicepass3")
+st, _, _ = upload_logo(png, d["token"])
+check("logo upload requires admin", st == 403, st)
+st, _, r = upload_logo(png, TOKEN)
+check("admin uploads logo", st == 200 and r.get("logo", "").startswith("data:image/png;base64,"), r)
+st, _, b = call("GET", "/branding")
+check("public branding exposes logo", st == 200 and b.get("logo") == r["logo"], b)
+st, _, _ = call("DELETE", "/admin/settings/logo", None, d["token"])
+check("logo delete requires admin", st == 403, st)
+st, _, r = call("DELETE", "/admin/settings/logo", None, TOKEN)
+check("admin deletes logo", st == 200 and r.get("logo") == "", r)
+st, _, b = call("GET", "/branding")
+check("public branding empty after delete", st == 200 and b.get("logo") == "", b)
+
 # ---- cleanup ----
 st, _, c = call("POST", "/admin/cache/cleanup?days=7", None, TOKEN)
 check("cache cleanup", st == 200 and "freed_bytes" in c, c)

@@ -1,10 +1,18 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { Button, Card, Col, Input, Row, Typography, message, theme } from 'antd'
 import ThemeToggle from './ThemeToggle'
 import { login } from './api'
 
 export default function LoginCard({ onLogin, onMfa, busy, setBusy }) {
   const { token } = theme.useToken()
+  const [logo, setLogo] = useState('')
+
+  useEffect(() => {
+    fetch('/branding')
+      .then((r) => r.json())
+      .then((d) => setLogo(d.logo || ''))
+      .catch(() => {})
+  }, [])
 
   const tryLogin = async (username, password) => {
     if (!username || !password) return
@@ -43,6 +51,15 @@ export default function LoginCard({ onLogin, onMfa, busy, setBusy }) {
       </div>
       <Col xs={22} sm={14} md={10} lg={8}>
         <Card style={{ borderRadius: 12, boxShadow: token.boxShadowTertiary }}>
+          {logo ? (
+            <div style={{ textAlign: 'center', marginBottom: 12 }}>
+              <img
+                src={logo}
+                alt="团队 Logo"
+                style={{ maxHeight: 72, maxWidth: '100%', objectFit: 'contain' }}
+              />
+            </div>
+          ) : null}
           <Typography.Title level={3} style={{ textAlign: 'center', marginBottom: 4 }}>
             ModernMirror
           </Typography.Title>

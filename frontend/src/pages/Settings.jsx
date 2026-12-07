@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import {
-  Button, Card, Checkbox, Input, Modal, Table, Tag, Typography, message, theme
+  Button, Card, Checkbox, Input, Modal, Table, Tag, Typography, Upload, message, theme
 } from 'antd'
-import { PlusOutlined } from '@ant-design/icons'
+import { PlusOutlined, UploadOutlined } from '@ant-design/icons'
 import { api } from '../api'
 import PageHeader from '../PageHeader'
 
@@ -33,13 +33,16 @@ export default function SettingsPage({ user, isAdmin }) {
     <>
       <PageHeader title="系统设置" />
       {isAdmin ? (
-        <Card title="登录与 MFA 策略" style={{ marginBottom: 16 }}>
-          <p style={{ marginBottom: 6 }}><b>强制 MFA</b></p>
-          <Checkbox checked={enforced} onChange={(e) => setEnforce(e.target.checked)}>
-            开启后, 时效内未绑定 MFA 的普通用户将被拦在管理端之外
-            (已绑定用户不受影响; 管理员自身保留应急通道; 下载类请求不受此限制)
-          </Checkbox>
-        </Card>
+        <>
+          <Card title="登录与 MFA 策略" style={{ marginBottom: 16 }}>
+            <p style={{ marginBottom: 6 }}><b>强制 MFA</b></p>
+            <Checkbox checked={enforced} onChange={(e) => setEnforce(e.target.checked)}>
+              开启后, 时效内未绑定 MFA 的普通用户将被拦在管理端之外
+              (已绑定用户不受影响; 管理员自身保留应急通道; 下载类请求不受此限制)
+            </Checkbox>
+          </Card>
+          <BrandingCard />
+        </>
       ) : (
         <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
           这里可以管理你自己的 MFA 二次认证与 API 密钥。忘记动态码时联系管理员重置 MFA,
@@ -49,6 +52,76 @@ export default function SettingsPage({ user, isAdmin }) {
       <MfaMyCard user={mine || {}} />
       <ApiTokenCard user={mine || {}} />
     </>
+  )
+}
+
+function BrandingCard() {
+  const [logo, setLogo] = useState('')
+
+  const load = async () => {
+    try {
+      const r = await fetch('/branding')
+      const d = await r.json()
+      setLogo(d.logo || '')
+    } catch (e) {}
+  }
+  useEffect(() => { load() }, [])
+
+  const upload = async ({ file, onSuccess, onError }) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    try {
+      const res = await fetch('/admin/settings/logo', {
+        method: 'POST',
+        headers: { 'Session-Token': sessionStorage.getItem('modernmirror_session') || '' },
+        body: fd
+      })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(body.detail || '上传失败')
+      setLogo(body.logo || '')
+      message.success('Logo 已更新')
+      onSuccess(res, file)
+    } catch (err) {
+      message.error('上传失败: ' + err.message)
+      onError(err, file)
+    }
+  }
+
+  const remove = async () => {
+    try {
+      await api('/admin/settings/logo', { method: 'DELETE' })
+      setLogo('')
+      message.success('Logo 已移除')
+    } catch (err) {
+      message.error(err.message)
+    }
+  }
+
+  return (
+    <Card title="团队 Logo" style={{ marginBottom: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        {logo ? (
+          <img
+            src={logo}
+            alt="团队 Logo"
+            style={{ maxHeight: 64, maxWidth: 200, objectFit: 'contain' }}
+          />
+        ) : (
+          <Typography.Text type="secondary">未设置, 登录页暂时只显示默认标题</Typography.Text>
+        )}
+        <Upload
+          accept="image/png,image/jpeg,image/gif,image/webp"
+          customRequest={upload}
+          showUploadList={false}
+        >
+          <Button icon={<UploadOutlined />}>上传 Logo</Button>
+        </Upload>
+        {logo ? <Button danger onClick={remove}>移除</Button> : null}
+      </div>
+      <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
+        显示在登录页顶部。支持 PNG、JPEG、GIF、WebP, 最大 512KB。
+      </Typography.Paragraph>
+    </Card>
   )
 }
 

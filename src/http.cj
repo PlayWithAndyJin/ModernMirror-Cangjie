@@ -489,6 +489,10 @@ func routeRequest(ctx: HttpContext, ip: String): Unit {
         respondText(ctx, 200, content, contentType: "text/markdown; charset=utf-8")
         return
     }
+    if (path == "/branding" && method == "GET") {
+        handlePublicBranding(ctx)
+        return
+    }
     if ((path == "/proxy" || path.startsWith("/proxy/")) && (method == "GET" || method == "HEAD")) {
         handleProxy(ctx, ip, path, method == "HEAD")
         return

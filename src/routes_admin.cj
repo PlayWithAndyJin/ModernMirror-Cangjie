@@ -164,6 +164,14 @@ func handleAdminRoute(ctx: HttpContext, ip: String, path: String, method: String
         adminResetPasswords(ctx, ip)
         return
     }
+    if (sub == "settings/logo" && method == "POST") {
+        adminSetBrandingLogo(ctx, ip)
+        return
+    }
+    if (sub == "settings/logo" && method == "DELETE") {
+        adminDeleteBrandingLogo(ctx, ip)
+        return
+    }
     if (sub == "settings" && method == "GET") {
         adminGetSettings(ctx, ip)
         return

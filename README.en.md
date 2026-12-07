@@ -49,6 +49,7 @@ One entry point for every package source in your network, with local caching, ac
 - **Cache governance**: per-repository quotas with LRU eviction by `last_hit_at`/`hits`, plus retention cleanup and a daily scheduled cleanup
 - **Statistics and API docs**: per-repository hit rate, file count, and disk usage, with built-in `/docs`, `/redoc`, and `/openapi.json`
 - **Single executable and SQLite WAL**: no external services; metadata and cache are separate, and SQLite runs in WAL mode with a 30-second busy timeout
+- **Team logo**: administrators can upload a login page logo (PNG, JPEG, GIF, or WebP, up to 512KB)
 - **Built-in onboarding docs and AI skill**: the web docs cover 17 client configurations, and `/skill/modernmirror-config/SKILL.md` lets AI tools configure or roll back clients
 
 ## Screenshots
