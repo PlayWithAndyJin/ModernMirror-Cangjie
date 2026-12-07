@@ -52,7 +52,7 @@ export default function LoginCard({ onLogin, onMfa, busy, setBusy }) {
       <Col xs={22} sm={14} md={10} lg={8}>
         <Card style={{ borderRadius: 12, boxShadow: token.boxShadowTertiary }}>
           {logo ? (
-            <div style={{ textAlign: 'center', marginBottom: 12 }}>
+            <div style={{ textAlign: 'center', marginBottom: 4 }}>
               <img
                 src={logo}
                 alt="团队 Logo"
@@ -61,7 +61,7 @@ export default function LoginCard({ onLogin, onMfa, busy, setBusy }) {
             </div>
           ) : null}
           <Typography.Title level={3} style={{ textAlign: 'center', marginBottom: 4 }}>
-            ModernMirror
+            Modern Mirror
           </Typography.Title>
           <Typography.Text type="secondary" style={{ display: 'block', textAlign: 'center', marginBottom: 16 }}>
             本地镜像源缓存系统
