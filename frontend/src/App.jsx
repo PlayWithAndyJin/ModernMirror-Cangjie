@@ -148,8 +148,8 @@ export default function App() {
   }
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Sider theme={resolved} width={200}>
+    <Layout style={{ height: '100vh', overflow: 'hidden' }}>
+      <Sider theme={resolved} width={200} style={{ overflow: 'auto' }}>
         <div style={{ padding: 20, fontWeight: 700, fontSize: 18 }}>ModernMirror</div>
         <Menu theme={resolved} items={items} selectedKeys={[page]} onClick={(e) => setPage(e.key)} />
       </Sider>
@@ -179,7 +179,7 @@ export default function App() {
             </Dropdown>
           </Space>
         </Header>
-        <Content style={{ padding: 24, background: token.colorBgLayout }}>
+        <Content style={{ padding: 24, background: token.colorBgLayout, overflow: 'auto' }}>
           {page === 'repos' && <Repos />}
           {page === 'packages' && <Packages />}
           {page === 'stats' && <Stats />}
