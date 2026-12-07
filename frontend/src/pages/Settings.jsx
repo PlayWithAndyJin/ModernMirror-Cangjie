@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import {
-  Button, Card, Checkbox, Input, Modal, Table, Tag, Typography, Upload, message, theme
+  Button, Card, Checkbox, Divider, Input, Modal, Table, Tag, Typography, Upload, message, theme
 } from 'antd'
 import { PlusOutlined, UploadOutlined } from '@ant-design/icons'
 import { api } from '../api'
@@ -33,16 +33,15 @@ export default function SettingsPage({ user, isAdmin }) {
     <>
       <PageHeader title="系统设置" />
       {isAdmin ? (
-        <>
-          <Card title="登录与 MFA 策略" style={{ marginBottom: 16 }}>
-            <p style={{ marginBottom: 6 }}><b>强制 MFA</b></p>
-            <Checkbox checked={enforced} onChange={(e) => setEnforce(e.target.checked)}>
-              开启后, 时效内未绑定 MFA 的普通用户将被拦在管理端之外
-              (已绑定用户不受影响; 管理员自身保留应急通道; 下载类请求不受此限制)
-            </Checkbox>
-          </Card>
-          <BrandingCard />
-        </>
+        <Card title="团队设置" style={{ marginBottom: 16 }}>
+          <p style={{ marginBottom: 6 }}><b>登录与 MFA 策略</b></p>
+          <Checkbox checked={enforced} onChange={(e) => setEnforce(e.target.checked)}>
+            开启后, 时效内未绑定 MFA 的普通用户将被拦在管理端之外
+            (已绑定用户不受影响; 管理员自身保留应急通道; 下载类请求不受此限制)
+          </Checkbox>
+          <Divider style={{ margin: '16px 0' }} />
+          <BrandingSection />
+        </Card>
       ) : (
         <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
           这里可以管理你自己的 MFA 二次认证与 API 密钥。忘记动态码时联系管理员重置 MFA,
@@ -55,7 +54,7 @@ export default function SettingsPage({ user, isAdmin }) {
   )
 }
 
-function BrandingCard() {
+function BrandingSection() {
   const [logo, setLogo] = useState('')
 
   const load = async () => {
@@ -98,7 +97,8 @@ function BrandingCard() {
   }
 
   return (
-    <Card title="团队 Logo" style={{ marginBottom: 16 }}>
+    <div>
+      <p style={{ marginBottom: 12 }}><b>团队 Logo</b></p>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         {logo ? (
           <img
@@ -121,7 +121,7 @@ function BrandingCard() {
       <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
         显示在登录页顶部。支持 PNG、JPEG、GIF、WebP, 最大 512KB。
       </Typography.Paragraph>
-    </Card>
+    </div>
   )
 }
 

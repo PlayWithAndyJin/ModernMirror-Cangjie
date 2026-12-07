@@ -105,7 +105,7 @@ src/
 ├── http.cj            HTTP entry point and router, handling responses and static assets
 ├── routes_auth.cj     login, MFA, password change, identity, and API key endpoints
 ├── routes_admin.cj    users, groups, repositories, stats, packages, audit, and settings
-├── admin_import.cj    bulk group member import and template downloads
+├── admin_import.cj    bulk user and group member import with template downloads
 ├── proxy.cj           proxy cache core for upstream fetches, verification, ranges, and quotas
 ├── private.cj         private package upload, download, and simple index
 ├── auth.cj            session management, authentication, and repository permission checks

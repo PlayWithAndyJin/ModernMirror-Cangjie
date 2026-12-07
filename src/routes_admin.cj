@@ -33,6 +33,10 @@ func handleAdminRoute(ctx: HttpContext, ip: String, path: String, method: String
         adminAddUser(ctx, ip)
         return
     }
+    if (sub == "users/import" && method == "POST") {
+        adminImportUsers(ctx, ip)
+        return
+    }
     if (sub.startsWith("users/")) {
         let rest = sub[6..]
         if (rest.endsWith("/reset-mfa") && method == "POST") {

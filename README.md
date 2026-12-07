@@ -106,7 +106,7 @@ src/
 ├── http.cj            HTTP 入口与路由分发，负责响应生成和静态资源托管
 ├── routes_auth.cj     登录、MFA、改密、身份查询和 API 密钥接口
 ├── routes_admin.cj    用户、用户组、仓库、统计、私有包、审计和设置接口
-├── admin_import.cj    批量导入组成员，并提供导入模板下载
+├── admin_import.cj    批量导入用户与组成员，并提供导入模板下载
 ├── proxy.cj           代理缓存核心，负责回源、校验、断点续传和配额控制
 ├── private.cj         私有包上传、下载和简单索引
 ├── auth.cj            会话管理、鉴权和仓库权限判定

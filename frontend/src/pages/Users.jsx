@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react'
 import {
-  Button, Card, Form, Input, List, Modal, Popconfirm, Select, Switch,
-  Table, Tag, Typography, message
+  Button, Card, Form, Input, List, Modal, Popconfirm, Select, Space, Switch,
+  Table, Tag, Typography, Upload, message
 } from 'antd'
-import { PlusOutlined } from '@ant-design/icons'
+import { InboxOutlined, PlusOutlined } from '@ant-design/icons'
 import { api } from '../api'
 import PageHeader from '../PageHeader'
 
 export default function Users() {
   const [users, setUsers] = useState([])
   const [modal, setModal] = useState(null)
+  const [importOpen, setImportOpen] = useState(false)
+  const [importResult, setImportResult] = useState(null)
 
   const load = async () => setUsers(await api('/admin/users'))
   useEffect(() => { load() }, [])
@@ -77,6 +79,32 @@ export default function Users() {
       message.error(err.message)
     }
   }
+
+  const runImport = async ({ file, onSuccess, onError }) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    try {
+      const res = await fetch('/admin/users/import', {
+        method: 'POST',
+        headers: { 'Session-Token': sessionStorage.getItem('modernmirror_session') || '' },
+        body: fd
+      })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(body.detail || '导入失败')
+      setImportResult(body)
+      const created = body.created?.length || 0
+      const fail = body.errors?.length || 0
+      if (fail > 0) message.warning(`新建 ${created} 名用户，${fail} 条记录导入失败`)
+      else message.success(`新建 ${created} 名用户`)
+      onSuccess(res, file)
+      load()
+    } catch (err) {
+      message.error('导入失败: ' + err.message)
+      onError(err, file)
+    }
+  }
+
+  const tokenQuery = `?token=${encodeURIComponent(sessionStorage.getItem('modernmirror_session') || '')}`
 
   const columns = [
     { title: '用户名', dataIndex: 'username', render: (v) => <b>{v}</b> },
@@ -152,12 +180,17 @@ export default function Users() {
       <PageHeader
         title="用户管理"
         extra={(
-          <Button
-            type="primary" icon={<PlusOutlined />}
-            onClick={() => setModal({})}
-          >
-            添加用户
-          </Button>
+          <Space>
+            <Button onClick={() => { setImportResult(null); setImportOpen(true) }}>
+              批量导入
+            </Button>
+            <Button
+              type="primary" icon={<PlusOutlined />}
+              onClick={() => setModal({})}
+            >
+              添加用户
+            </Button>
+          </Space>
         )}
       />
       <Table rowKey="id" dataSource={users} columns={columns} />
@@ -228,6 +261,76 @@ export default function Users() {
             {modal?.user ? '重置密码' : '创建用户'}
           </Button>
         </Form>
+      </Modal>
+
+      <Modal
+        open={importOpen}
+        title="批量导入用户"
+        onCancel={() => { setImportOpen(false); setImportResult(null) }}
+        footer={<Button onClick={() => { setImportOpen(false); setImportResult(null) }}>关闭</Button>}
+        width={720}
+      >
+        <Typography.Paragraph style={{ marginBottom: 8 }}>
+          批量导入说明请参考使用文档。
+        </Typography.Paragraph>
+        <Space wrap style={{ marginBottom: 12 }}>
+          {['csv', 'json', 'toml', 'txt'].map((ext) => (
+            <a key={ext} href={`/templates/members.${ext}${tokenQuery}`} target="_blank" rel="noreferrer">
+              <Button size="small">下载 {ext.toUpperCase()} 模板</Button>
+            </a>
+          ))}
+        </Space>
+        <Upload.Dragger customRequest={runImport} multiple={false} showUploadList={false}>
+          <p style={{ fontSize: 34, margin: 0 }}><InboxOutlined /></p>
+          <p>点击或拖拽用户文件到此处导入</p>
+        </Upload.Dragger>
+
+        {importResult && (
+          <div style={{ marginTop: 16 }}>
+            <Typography.Paragraph>
+              总计 {importResult.total} 条 · 新建 {importResult.created?.length || 0} 名 ·
+              失败 {importResult.errors?.length || 0} 条
+            </Typography.Paragraph>
+            {importResult.created?.length > 0 && (
+              <Table
+                size="small" rowKey="username" pagination={false}
+                style={{ marginBottom: 12 }}
+                dataSource={importResult.created}
+                columns={[
+                  { title: '用户名', dataIndex: 'username' },
+                  { title: '角色', dataIndex: 'role' },
+                  {
+                    title: '初始密码',
+                    dataIndex: 'password',
+                    render: (v, r) => (
+                      <Typography.Text code copyable>{v}{r.generated ? ' (随机生成)' : ''}</Typography.Text>
+                    )
+                  },
+                  {
+                    title: '属组', dataIndex: 'groups',
+                    render: (v) => (v || []).map((g) => <Tag key={g}>{g}</Tag>)
+                  }
+                ]}
+              />
+            )}
+            {(importResult.groups_created || []).length > 0 && (
+              <Typography.Paragraph>
+                自动创建组: {importResult.groups_created.map((g) => <Tag key={g}>{g}</Tag>)}
+              </Typography.Paragraph>
+            )}
+            {importResult.errors?.length > 0 && (
+              <Table
+                size="small" pagination={false}
+                rowKey={(r, i) => String(i)}
+                dataSource={importResult.errors}
+                columns={[
+                  { title: '用户名', dataIndex: 'username' },
+                  { title: '失败原因', dataIndex: 'reason' }
+                ]}
+              />
+            )}
+          </div>
+        )}
       </Modal>
     </>
   )

@@ -107,14 +107,14 @@ st, _, _ = call("DELETE", f"/admin/groups/{gid}/repos/pypi", None, TOKEN)
 check("revoke pypi", st == 200, st)
 
 # ---- member import ----
-def upload(path, content, filename):
+def upload(path, content, filename, token=TOKEN):
     boundary = "----mmtestboundary"
     body = (
         f"--{boundary}\r\n"
         f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
         f"Content-Type: application/octet-stream\r\n\r\n"
     ).encode() + content + f"\r\n--{boundary}--\r\n".encode()
-    return call("POST", path, None, TOKEN, headers={"Content-Type": "multipart/form-data; boundary=" + boundary}, rawbody=body)
+    return call("POST", path, None, token, headers={"Content-Type": "multipart/form-data; boundary=" + boundary}, rawbody=body)
 
 csv_data = b"username,password,role,groups\ncarol,carolpass1,user,devs\ncarol,carolpass1,user,devs\ndave,,user,devs\nbad user,x,user,devs\n"
 st, _, res = upload(f"/admin/groups/{gid}/members/import", csv_data, "members.csv")
@@ -150,6 +150,19 @@ check("txt import ok", st == 200 and res["total"] == 2, res)
 
 st, _, _ = upload(f"/admin/groups/{gid}/members/import", b"x", "members.xlsx")
 check("unsupported import rejected", st == 400, st)
+
+# ---- user import (用户管理) ----
+st, _, _ = upload("/admin/users/import", csv_data, "members.csv", None)
+check("user import requires login", st == 401, st)
+st, _, _ = upload("/admin/users/import", csv_data, "members.csv", alice_token)
+check("user import requires admin", st == 403, st)
+st, _, res = upload("/admin/users/import",
+    b"username,password,role,groups\nnina,ninapass1,user,importgrp\n", "users.csv")
+check("user import creates user", st == 200 and len(res["created"]) == 1 and
+    res["created"][0]["username"] == "nina", res)
+check("user import creates group", "importgrp" in res["groups_created"], res)
+st, _, res = upload("/admin/users/import", b"username,password\noscar,oscarpass1\n", "users.csv")
+check("user import without groups ok", st == 200 and res["created"][0]["groups"] == [], res)
 
 # import must have created users
 st, _, users = call("GET", "/admin/users", None, TOKEN)

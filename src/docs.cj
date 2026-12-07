@@ -20,6 +20,7 @@ let API_ENDPOINTS = [
     ("POST", "/auth/tokens/revoke-legacy", "吊销旧版 API 密钥"),
     ("GET", "/admin/users", "用户列表"),
     ("POST", "/admin/users", "新增用户"),
+    ("POST", "/admin/users/import", "批量导入用户"),
     ("PUT", "/admin/users/{username}", "修改用户"),
     ("DELETE", "/admin/users/{username}", "删除用户"),
     ("POST", "/admin/users/{username}/reset-mfa", "重置用户 MFA"),

@@ -359,9 +359,7 @@ func importError(username: String, reason: String): JsonObject {
     return obj
 }
 
-func adminImportMembers(ctx: HttpContext, ip: String, rawGid: String): Unit {
-    requireAdmin(ctx, ip)
-    let gid = parseGid(rawGid)
+func readMemberImportPart(ctx: HttpContext): ArrayList<MemberRow> {
     let part = multipartFile(ctx.request, 8 * 1024 * 1024)
     let lower = part.filename.toAsciiLower()
     if (!(lower.endsWith(".csv") || lower.endsWith(".json") ||
@@ -380,14 +378,10 @@ func adminImportMembers(ctx: HttpContext, ip: String, rawGid: String): Unit {
     if (entries.size == 0) {
         throw HttpError(400, "文件中没有可导入的成员")
     }
-    let groupRow = db().queryOne("SELECT name FROM groups WHERE id=?", [DbInt(gid)])
-    if (groupRow.isNone()) {
-        throw HttpError(404, "组不存在")
-    }
-    let groupName = match (groupRow) {
-        case Some(r) => vText(r, "name")
-        case None => ""
-    }
+    return entries
+}
+
+func runMemberImport(entries: ArrayList<MemberRow>, defaultGroup: String): JsonObject {
     let created = JsonArray()
     let added = JsonArray()
     let existsList = JsonArray()
@@ -402,8 +396,8 @@ func adminImportMembers(ctx: HttpContext, ip: String, rawGid: String): Unit {
             role = "user"
         }
         var groups = parseGroupsText(row.groups)
-        if (groups.size == 0) {
-            groups.add(groupName)
+        if (groups.size == 0 && !defaultGroup.isEmpty()) {
+            groups.add(defaultGroup)
         }
         if (username.isEmpty()) {
             errors.add(importError("", "用户名为空"))
@@ -469,20 +463,13 @@ func adminImportMembers(ctx: HttpContext, ip: String, rawGid: String): Unit {
             let affected = db().execParams(
                 "INSERT OR IGNORE INTO user_groups (username, group_id) VALUES (?,?)",
                 [DbText(username), DbInt(gidValue)])
-            if (affected > 0 && gname == groupName) {
+            if (affected > 0 && gname == defaultGroup) {
                 added.add(jStr(username))
-            } else if (affected == 0 && gname == groupName) {
+            } else if (affected == 0 && gname == defaultGroup) {
                 existsList.add(jStr(username))
             }
         }
     }
-    let detail = jObj()
-    detail.put("gid", jStr(gid.toString()))
-    detail.put("group", jStr(groupName))
-    detail.put("count", jStr(seen.size.toString()))
-    detail.put("created", jStr(created.size().toString()))
-    detail.put("groups_created", groupCreated)
-    audit("group.member_import", ip, detail)
     let out = jObj()
     out.put("total", jInt(seen.size))
     out.put("created", created)
@@ -490,6 +477,37 @@ func adminImportMembers(ctx: HttpContext, ip: String, rawGid: String): Unit {
     out.put("already_in_group", existsList)
     out.put("groups_created", groupCreated)
     out.put("errors", errors)
+    return out
+}
+
+func adminImportMembers(ctx: HttpContext, ip: String, rawGid: String): Unit {
+    requireAdmin(ctx, ip)
+    let gid = parseGid(rawGid)
+    let groupRow = db().queryOne("SELECT name FROM groups WHERE id=?", [DbInt(gid)])
+    if (groupRow.isNone()) {
+        throw HttpError(404, "组不存在")
+    }
+    let groupName = match (groupRow) {
+        case Some(r) => vText(r, "name")
+        case None => ""
+    }
+    let entries = readMemberImportPart(ctx)
+    let out = runMemberImport(entries, groupName)
+    let detail = jObj()
+    detail.put("gid", jStr(gid.toString()))
+    detail.put("group", jStr(groupName))
+    detail.put("count", jStr(jsonGetInt(out, "total").toString()))
+    audit("group.member_import", ip, detail)
+    respondJsonObject(ctx, 200, out)
+}
+
+func adminImportUsers(ctx: HttpContext, ip: String): Unit {
+    requireAdmin(ctx, ip)
+    let entries = readMemberImportPart(ctx)
+    let out = runMemberImport(entries, "")
+    let detail = jObj()
+    detail.put("count", jStr(jsonGetInt(out, "total").toString()))
+    audit("user.import", ip, detail)
     respondJsonObject(ctx, 200, out)
 }
 
