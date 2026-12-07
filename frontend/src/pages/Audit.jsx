@@ -6,11 +6,13 @@ import PageHeader from '../PageHeader'
 
 const EVENT_META = {
   'login.fail': ['登录失败', 'red'],
+  'login.disabled': ['账号已禁用', 'red'],
   'login.mfa_fail': ['动态码校验失败', 'red'],
   'auth.fail': ['认证失败', 'red'],
   'verify.fail': ['文件校验失败', 'red'],
   'verify.skipped': ['文件未校验', 'orange'],
   'user.add': ['新增用户', 'green'],
+  'user.import': ['批量导入用户', 'green'],
   'user.update': ['更新用户', 'blue'],
   'user.delete': ['删除用户', 'orange'],
   'user.password_change': ['修改密码', 'blue'],
@@ -37,6 +39,8 @@ const EVENT_META = {
   'cache.scheduled_cleanup': ['定时清理缓存', 'blue'],
   'security.reset_all_passwords': ['重置用户密码', 'orange'],
   'settings.mfa_enforced': ['MFA 强制策略变更', 'blue'],
+  'settings.branding_logo': ['更新团队 Logo', 'blue'],
+  'settings.branding_logo_delete': ['移除团队 Logo', 'orange'],
   'startup.warn': ['启动检查', 'default']
 }
 
@@ -72,9 +76,12 @@ function describe(row) {
   switch (e) {
     case 'login.fail':
     case 'login.mfa_fail':
+    case 'login.disabled':
       push('用户', row.user); break
     case 'user.add':
       push('用户', row.user || row.username); push('角色', row.role); break
+    case 'user.import':
+      push('导入', `${row.count ?? 0} 人`); push('新建', `${row.created ?? 0} 人`); break
     case 'user.update':
     case 'user.delete':
     case 'user.password_change':
@@ -85,6 +92,7 @@ function describe(row) {
     case 'token.create':
       push('名称', row.name); break
     case 'token.revoke':
+      push('密钥 ID', row.tid); break
     case 'token.revoke_legacy':
       push('数量', row.count); break
     case 'group.add':
@@ -114,7 +122,11 @@ function describe(row) {
     case 'security.reset_all_passwords':
       push('重置用户数', row.count); push('操作者', row.operator); break
     case 'settings.mfa_enforced':
-      push('强制 MFA', row.value ? '已开启' : '已关闭'); break
+      push('强制 MFA', String(row.value) === 'true' ? '已开启' : '已关闭'); break
+    case 'settings.branding_logo':
+      push('图片大小', row.size === undefined ? '' : fmtBytes(row.size)); break
+    case 'settings.branding_logo_delete':
+      break
     case 'verify.fail':
       push('仓库', row.repo); push('文件', row.file); push('说明', row.detail); break
     case 'verify.skipped':
