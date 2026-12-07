@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Avatar, Button, Dropdown, Layout, Menu, Modal, Space, Table, Typography, message, theme as antdTheme } from 'antd'
 import {
-  DatabaseOutlined, FileTextOutlined, InboxOutlined, LogoutOutlined,
+  BarChartOutlined, DatabaseOutlined, FileTextOutlined, InboxOutlined, LogoutOutlined,
   SettingOutlined, TeamOutlined, UserOutlined
 } from '@ant-design/icons'
 import useAuthSession from './AuthSession'
@@ -19,9 +19,11 @@ import { api } from './api'
 
 const { Header, Sider, Content } = Layout
 
+const readPageFromHash = () => window.location.hash.replace(/^#\/?/, '') || 'repos'
+
 export default function App() {
   const { user, ready, logout, gate } = useAuthSession()
-  const [page, setPage] = useState('repos')
+  const [page, setPage] = useState(readPageFromHash)
   const [onboardOpen, setOnboardOpen] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
   const [resetResult, setResetResult] = useState(null)
@@ -31,6 +33,24 @@ export default function App() {
   const isAdmin = user?.role === 'admin'
   const { token } = antdTheme.useToken()
   const { resolved } = useThemeMode()
+
+  useEffect(() => {
+    const onHash = () => setPage(readPageFromHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  useEffect(() => {
+    window.history.replaceState(null, '', '#/' + page)
+  }, [page])
+
+  useEffect(() => {
+    if (!ready) return
+    const allowed = isAdmin
+      ? ['repos', 'packages', 'stats', 'docs', 'settings', 'users', 'groups', 'audit']
+      : ['repos', 'packages', 'stats', 'docs', 'settings']
+    if (!allowed.includes(page)) setPage('repos')
+  }, [ready, isAdmin, page])
 
   useEffect(() => {
     if (!isAdmin || !user?.username || !ready) return
@@ -108,7 +128,7 @@ export default function App() {
   const items = [
     { key: 'repos', icon: <DatabaseOutlined />, label: '镜像仓库' },
     { key: 'packages', icon: <InboxOutlined />, label: '私有包' },
-    { key: 'stats', icon: <SettingOutlined />, label: '缓存统计' },
+    { key: 'stats', icon: <BarChartOutlined />, label: '缓存统计' },
     { key: 'docs', icon: <FileTextOutlined />, label: '使用文档' },
     { type: 'divider' },
     // 系统设置对所有角色可见: 普通用户在这里自助管理 MFA 与 API 密钥
