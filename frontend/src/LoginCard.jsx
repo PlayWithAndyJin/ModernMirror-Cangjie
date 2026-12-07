@@ -61,7 +61,7 @@ export default function LoginCard({ onLogin, onMfa, busy, setBusy }) {
             </div>
           ) : null}
           <Typography.Title level={3} style={{ textAlign: 'center', marginBottom: 4 }}>
-            Modern Mirror
+            Modern&nbsp;&nbsp;Mirror
           </Typography.Title>
           <Typography.Text type="secondary" style={{ display: 'block', textAlign: 'center', marginBottom: 16 }}>
             本地镜像源缓存系统
