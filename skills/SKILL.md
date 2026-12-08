@@ -10,7 +10,7 @@ description: 将本机的 pip、npm、Go、Maven 与 Gradle、Composer、Helm、
 服务端参数须向用户确认, 未知必须先询问:
 - HOST: 服务地址, 如 192.168.1.10
 - PORT: 服务端口, 默认 8800
-- TOKEN: API 密钥, 在应用 Web 界面 系统设置 - API 密钥管理 中生成
+- TOKEN: API 密钥, 在应用Web界面的“系统设置”-“API密钥管理”中生成
 
 通用代理地址: `http://$HOST:$PORT/proxy/<仓库名>/`, 其后的子路径原样转发到上游。
 
