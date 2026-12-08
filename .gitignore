@@ -30,3 +30,4 @@ runtime/
 *.o
 *.a
 *.tgz
+AUDIT.md
