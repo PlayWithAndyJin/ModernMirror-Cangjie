@@ -1,3 +1,5 @@
+// 通用工具函数, 包括路径, 时间, JSON 和字节处理。
+
 package modernmirror
 
 import std.collection.*
@@ -40,10 +42,6 @@ func hexEncode(data: Array<Byte>): String {
         sb.append(byteStr(HEX_DIGITS[Int64(b & 0x0F)]))
     }
     return sb.toString()
-}
-
-func hexEncodeLower(s: String): String {
-    return hexEncode(s.toArray())
 }
 
 func hexVal(c: UInt8): Int64 {
@@ -363,10 +361,6 @@ func unixSecondsFloat(): Float64 {
     return Float64(sec) + Float64(nanos) / 1000000000.0
 }
 
-func sleepMillis(ms: Int64): Unit {
-    sleep(Duration.millisecond * ms)
-}
-
 func htmlEscape(text: String): String {
     var out = text.replace("&", "&amp;")
     out = out.replace("<", "&lt;")
@@ -451,14 +445,6 @@ func jsonParseObject(text: String): Option<JsonObject> {
     }
 }
 
-func jsonStringArray(items: Array<String>): JsonArray {
-    let arr = JsonArray()
-    for (item in items) {
-        arr.add(JsonString(item))
-    }
-    return arr
-}
-
 class HttpError <: Exception {
     let status: UInt16
     let detail: String
@@ -534,24 +520,8 @@ func jNull(): JsonValue {
     return JsonNull()
 }
 
-func jArrOfStrings(items: Array<String>): JsonArray {
-    return jsonStringArray(items)
-}
-
-func jArrOfObjects(items: Array<JsonObject>): JsonArray {
-    let arr = JsonArray()
-    for (item in items) {
-        arr.add(item)
-    }
-    return arr
-}
-
 func jObj(): JsonObject {
     return JsonObject()
-}
-
-func jsonOptString(obj: JsonObject, key: String, def!: String = ""): String {
-    return jsonGetString(obj, key, def: def)
 }
 
 func jsonStringList(obj: JsonObject, key: String): ArrayList<String> {

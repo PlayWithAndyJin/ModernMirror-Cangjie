@@ -231,7 +231,7 @@ Endpoints:
 - Admin UI at `http://localhost:8800/ui/`
 - API documentation at `http://localhost:8800/docs` or `http://localhost:8800/redoc`, both require an admin login
 
-The first start creates an administrator `admin / admin123` and generates `data/master.key`. **Change the password immediately and create an API key in settings.**
+The first start creates an administrator `admin`. If `MODERNMIRROR_ADMIN_PASSWORD` is not set, a random password is generated and printed once in the startup log. Change it immediately and create an API key in settings. Passwords must be at least 12 characters, and common weak passwords, all-digit passwords, and passwords containing the username are rejected. `data/master.key` is generated automatically.
 
 ### Migrate an existing data directory
 
@@ -255,13 +255,17 @@ All settings come from environment variables. Items with defaults may be omitted
 | `MODERNMIRROR_DIST` | auto detected | Frontend static asset directory |
 | `MODERNMIRROR_TOKEN` | unset | Emergency admin token. The default `admin-token` is deliberately ignored |
 | `MODERNMIRROR_ADMIN_USER` | `admin` | Administrator name created on first start |
-| `MODERNMIRROR_ADMIN_PASSWORD` | `admin123` | Administrator password created on first start |
+| `MODERNMIRROR_ADMIN_PASSWORD` | random | Administrator password created on first start. A random one is printed to the startup log when unset |
 | `MODERNMIRROR_DB_MASTER_KEY` | generated | Master key. Takes priority over `data/master.key` |
 | `MODERNMIRROR_MAX_MB` | `2048` | Maximum size of a single proxied file |
 | `MODERNMIRROR_MAX_UPLOAD_MB` | `2048` | Maximum size of a single private package |
-| `MODERNMIRROR_RATE_LIMIT` | `600` | Requests per IP per 60 seconds |
+| `MODERNMIRROR_CACHE_MAX_MB` | `20480` | Global cache limit; 0 disables it |
+| `MODERNMIRROR_RATE_LIMIT` | `600` | Normal requests per IP per 60 seconds |
+| `MODERNMIRROR_DOWNLOAD_RATE_LIMIT` | `6000` | Download requests per IP per 60 seconds |
 | `MODERNMIRROR_SESSION_HOURS` | `8` | Initial session lifetime |
+| `MODERNMIRROR_SESSION_MAX_HOURS` | `12` | Absolute session lifetime; sliding renewal cannot exceed it |
 | `MODERNMIRROR_WEB_SESSION_MINUTES` | `15` | Sliding web session timeout |
+| `MODERNMIRROR_TRUST_PROXY` | unset | Set to `1` to trust `X-Forwarded-For` or `X-Real-IP`; only use behind a reverse proxy |
 
 ## Usage
 

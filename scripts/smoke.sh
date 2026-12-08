@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 启动临时实例做基本自检 覆盖健康检查 登录 仓库列表 接口文档
+# 启动临时实例做基本自检, 覆盖健康检查, 登录和仓库列表。
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
 PORT="${SMOKE_PORT:-18800}"
@@ -18,6 +18,7 @@ trap cleanup EXIT
 MODERNMIRROR_DATA="$TMP" \
 MODERNMIRROR_HOST="127.0.0.1" \
 MODERNMIRROR_PORT="$PORT" \
+MODERNMIRROR_ADMIN_PASSWORD="admin123" \
 MODERNMIRROR_DIST="$ROOT/frontend/dist" \
 bash "$ROOT/scripts/run.sh" >"$TMP/server.log" 2>&1 &
 PID=$!

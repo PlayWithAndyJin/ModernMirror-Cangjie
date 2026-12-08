@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 准备仓颉标准扩展库 把预编译产物复制到 .deps 目录 使裸 cjpm build 可以直接使用
+# 准备仓颉标准扩展库。
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$ROOT/.deps/stdx/stdx"
 

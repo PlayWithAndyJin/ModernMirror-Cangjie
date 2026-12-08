@@ -1,3 +1,5 @@
+// 后端请求封装和错误处理。
+
 import { message } from 'antd'
 
 export async function api(path, options = {}) {

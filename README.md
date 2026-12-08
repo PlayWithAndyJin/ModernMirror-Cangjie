@@ -232,7 +232,7 @@ MODERNMIRROR_PORT=8800 \
 - 管理界面 `http://localhost:8800/ui/`
 - 接口文档 `http://localhost:8800/docs`，另有 `http://localhost:8800/redoc`，均需要管理员登录
 
-首次启动会创建管理员用户名 `admin`、密码 `admin123`，并自动生成 `data/master.key`。**请立即登录修改密码，并在系统设置中生成 API 密钥。**
+首次启动会创建管理员用户名 `admin`。如果未设置 `MODERNMIRROR_ADMIN_PASSWORD`，会生成一个随机密码并只在启动日志里打印一次，请立即登录修改密码，并在系统设置中生成 API 密钥。设置或重置密码时要求至少 12 位，并会拒绝常见弱口令、纯数字和包含用户名的密码。首次启动还会自动生成 `data/master.key`。
 
 ### 迁移已有数据目录
 
@@ -256,13 +256,17 @@ MODERNMIRROR_DATA=/path/to/old-data ./scripts/run.sh
 | `MODERNMIRROR_DIST` | 自动探测 | 前端静态文件目录 |
 | `MODERNMIRROR_TOKEN` | 未设置 | 应急管理员令牌，默认值 `admin-token` 会被刻意忽略 |
 | `MODERNMIRROR_ADMIN_USER` | `admin` | 首次初始化时的管理员用户名 |
-| `MODERNMIRROR_ADMIN_PASSWORD` | `admin123` | 首次初始化时的管理员密码 |
+| `MODERNMIRROR_ADMIN_PASSWORD` | 随机生成 | 首次初始化时的管理员密码，未设置时生成随机密码并打印到启动日志 |
 | `MODERNMIRROR_DB_MASTER_KEY` | 自动生成 | 主密钥，设置后优先于 `数据目录/master.key` |
 | `MODERNMIRROR_MAX_MB` | `2048` | 单个代理文件的大小上限 |
 | `MODERNMIRROR_MAX_UPLOAD_MB` | `2048` | 单个私有包的大小上限 |
-| `MODERNMIRROR_RATE_LIMIT` | `600` | 每 IP 每 60 秒的请求上限 |
+| `MODERNMIRROR_CACHE_MAX_MB` | `20480` | 全局缓存上限，0 表示不限制 |
+| `MODERNMIRROR_RATE_LIMIT` | `600` | 每 IP 每 60 秒的普通请求上限 |
+| `MODERNMIRROR_DOWNLOAD_RATE_LIMIT` | `6000` | 每 IP 每 60 秒的下载请求上限 |
 | `MODERNMIRROR_SESSION_HOURS` | `8` | 会话初始有效期 |
+| `MODERNMIRROR_SESSION_MAX_HOURS` | `12` | 会话绝对有效期，滑动续期不会超过此上限 |
 | `MODERNMIRROR_WEB_SESSION_MINUTES` | `15` | Web 会话滑动过期时间 |
+| `MODERNMIRROR_TRUST_PROXY` | 未设置 | 设为 `1` 时信任 `X-Forwarded-For` 或 `X-Real-IP`，仅在反向代理后使用 |
 
 ## 使用方式
 
@@ -445,11 +449,11 @@ SKIP_FRONTEND=1 ./scripts/setup.sh
 
 ```bash
 # 接口、权限、MFA 与内置技能
-rm -rf /tmp/mm-api && MODERNMIRROR_DATA=/tmp/mm-api MODERNMIRROR_PORT=8899 ./scripts/run.sh &
+rm -rf /tmp/mm-api && MODERNMIRROR_DATA=/tmp/mm-api MODERNMIRROR_PORT=8899 MODERNMIRROR_ADMIN_PASSWORD=admin123 ./scripts/run.sh &
 MM_BASE=http://127.0.0.1:8899 python3 tests/api_test.py
 
 # 代理缓存、匿名仓库、响应改写与配额
-rm -rf /tmp/mm-proxy && MODERNMIRROR_DATA=/tmp/mm-proxy MODERNMIRROR_PORT=8898 ./scripts/run.sh &
+rm -rf /tmp/mm-proxy && MODERNMIRROR_DATA=/tmp/mm-proxy MODERNMIRROR_PORT=8898 MODERNMIRROR_ADMIN_PASSWORD=admin123 ./scripts/run.sh &
 MM_BASE=http://127.0.0.1:8898 python3 tests/proxy_test.py
 ```
 

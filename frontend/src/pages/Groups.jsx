@@ -1,3 +1,5 @@
+// 用户组和仓库权限管理页面。
+
 import React, { useEffect, useState } from 'react'
 import {
   Button, Checkbox, Input, Modal, Popconfirm, Select, Space,

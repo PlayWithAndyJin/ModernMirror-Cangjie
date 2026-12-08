@@ -1,21 +1,21 @@
 {
   "name": "modernmirror-ui",
   "private": true,
-  "version": "1.2.1",
+  "version": "26.50.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build"
   },
   "dependencies": {
-    "@ant-design/icons": "^5.5.1",
-    "antd": "^5.21.0",
+    "@ant-design/icons": "^6.3.4",
+    "antd": "^6.7.3",
     "qrcode": "^1.5.4",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.3.1",
-    "vite": "^5.4.8"
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.1"
   }
 }

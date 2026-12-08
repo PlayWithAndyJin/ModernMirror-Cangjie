@@ -1,3 +1,5 @@
+// Ant Design 主题配置和明暗模式。
+
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { ConfigProvider, theme as antdTheme } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
@@ -15,7 +17,7 @@ const readMode = () => {
     const saved = localStorage.getItem(STORAGE_KEY)
     if (saved === 'light' || saved === 'dark' || saved === 'system') return saved
   } catch (err) {
-    // localStorage 不可用时退回跟随系统
+    // localStorage 不可用时退回跟随系统。
   }
   return 'system'
 }
@@ -50,7 +52,7 @@ export function ThemeProvider({ children }) {
     try {
       localStorage.setItem(STORAGE_KEY, next)
     } catch (err) {
-      // 忽略隐私模式下无法写入的情况
+      // 忽略隐私模式下无法写入的情况。
     }
   }
 
@@ -63,12 +65,10 @@ export function ThemeProvider({ children }) {
     algorithm: resolved === 'dark' ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
     token: {
       colorPrimary: '#1e6fff',
-      // 深色下用略带蓝调的底色, 避免大面积纯黑
       ...(resolved === 'dark' ? { colorBgLayout: '#0b0f17' } : {})
     },
     components: resolved === 'dark' ? {
       Layout: {
-        // 侧边栏与顶栏保持同一层级的深灰, 不使用默认的深蓝
         siderBg: '#141414'
       },
       Menu: {
@@ -78,7 +78,7 @@ export function ThemeProvider({ children }) {
     } : undefined
   }), [resolved])
 
-  // 让 message、notification 等静态方法也跟随当前主题
+  // 让 message 和 notification 等静态方法跟随当前主题。
   useEffect(() => {
     ConfigProvider.config({
       holderRender: (children) => (

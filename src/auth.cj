@@ -1,3 +1,5 @@
+// 会话管理, 客户端 IP 解析和仓库权限判断。
+
 package modernmirror
 
 import std.collection.*
@@ -82,12 +84,16 @@ func sessionHash(token: String): String {
     return tokenHash(token)
 }
 
+func sessionMaxAgeOffset(): String {
+    return "-" + SESSION_MAX_HOURS.toString() + " hours"
+}
+
 func createSessionMinutes(username: String, mfaState: Int64, ttlMinutes: Int64): String {
     let token = tokenUrlSafe(32)
     let offset = "+" + ttlMinutes.toString() + " minutes"
     db().execParams(
-        "INSERT INTO sessions (token, username, expires, mfa_state) " +
-        "VALUES (?,?,datetime('now', 'localtime', ?),?)",
+        "INSERT INTO sessions (token, username, expires, mfa_state, created_at) " +
+        "VALUES (?,?,datetime('now', 'localtime', ?),?,datetime('now', 'localtime'))",
         [DbText(sessionHash(token)), DbText(username), DbText(offset), DbInt(mfaState)])
     return token
 }
@@ -99,8 +105,8 @@ func createSession(username: String, mfaState: Int64): String {
 func createLoginNonce(username: String): String {
     let token = tokenUrlSafe(24)
     db().execParams(
-        "INSERT INTO sessions (token, username, expires, mfa_state) " +
-        "VALUES (?,?,datetime('now', 'localtime','+5 minutes'),1)",
+        "INSERT INTO sessions (token, username, expires, mfa_state, created_at) " +
+        "VALUES (?,?,datetime('now', 'localtime','+5 minutes'),1,datetime('now', 'localtime'))",
         [DbText(sessionHash(token)), DbText(username)])
     return token
 }
@@ -118,23 +124,26 @@ func getSession(token: String): ?DbRow {
         return None
     }
     return db().queryOne(
-        "SELECT * FROM sessions WHERE token=? AND expires > datetime('now', 'localtime')",
-        [DbText(sessionHash(token))])
+        "SELECT * FROM sessions WHERE token=? AND expires > datetime('now', 'localtime') " +
+        "AND created_at > datetime('now', 'localtime', ?)",
+        [DbText(sessionHash(token)), DbText(sessionMaxAgeOffset())])
 }
 
 func completeSession(nonceToken: String): ?String {
     let nonceHash = sessionHash(nonceToken)
     let row = db().queryOne(
         "SELECT username FROM sessions WHERE token=? AND mfa_state=1 " +
-        "AND expires > datetime('now', 'localtime')", [DbText(nonceHash)])
+        "AND expires > datetime('now', 'localtime') " +
+        "AND created_at > datetime('now', 'localtime', ?)",
+        [DbText(nonceHash), DbText(sessionMaxAgeOffset())])
     match (row) {
         case Some(r) =>
             let newToken = tokenUrlSafe(32)
             let offset = "+" + WEB_SESSION_MINUTES.toString() + " minutes"
             db().execParams("DELETE FROM sessions WHERE token=?", [DbText(nonceHash)])
             db().execParams(
-                "INSERT INTO sessions (token, username, expires, mfa_state) " +
-                "VALUES (?,?,datetime('now', 'localtime', ?),2)",
+                "INSERT INTO sessions (token, username, expires, mfa_state, created_at) " +
+                "VALUES (?,?,datetime('now', 'localtime', ?),2,datetime('now', 'localtime'))",
                 [DbText(sessionHash(newToken)), DbText(vText(r, "username")), DbText(offset)])
             purgeExpired()
             return Some(newToken)
@@ -332,13 +341,42 @@ func auditFail(ip: String): Unit {
 }
 
 func clientIp(req: HttpRequest): String {
+    let trust = TRUST_PROXY.trimAscii().toAsciiLower()
+    if (trust == "1" || trust == "true" || trust == "yes" || trust == "on") {
+        let forwarded = headerValue(req, "x-forwarded-for").trimAscii()
+        if (!forwarded.isEmpty()) {
+            // 可信代理已覆盖该头, 第一个地址就是原始客户端。
+            let first = forwarded.split(",")[0].trimAscii()
+            if (!first.isEmpty()) {
+                return first
+            }
+        }
+        let real = headerValue(req, "x-real-ip").trimAscii()
+        if (!real.isEmpty()) {
+            return real
+        }
+    }
     let addr = req.remoteAddr
     if (addr.isEmpty()) {
         return "local"
     }
-    let idx = addr.lastIndexOf(":")
-    match (idx) {
-        case Some(i) => return addr[0..i]
-        case None => return addr
+    if (addr.startsWith("[")) {
+        match (addr.indexOf("]")) {
+            case Some(i) => return addr[1..i]
+            case None => return addr
+        }
     }
+    let firstColon = match (addr.indexOf(":")) {
+        case Some(i) => i
+        case None => -1
+    }
+    let lastColon = match (addr.lastIndexOf(":")) {
+        case Some(i) => i
+        case None => -1
+    }
+    // 只有一个冒号时才是 IPv4 地址和端口, 裸 IPv6 不能按最后一个冒号切。
+    if (firstColon >= 0 && firstColon == lastColon) {
+        return addr[0..lastColon]
+    }
+    return addr
 }

@@ -1,3 +1,5 @@
+// 私有包上传, 下载和简单索引。
+
 package modernmirror
 
 import std.collection.*
@@ -72,6 +74,42 @@ func saveUpload(part: MultipartPart, repo: String, uploader: String): JsonObject
     out.put("filename", jStr(safeName))
     out.put("size", jInt(Int64(part.data.size)))
     out.put("sha256", jStr(digest))
+    return out
+}
+
+func saveUploadFromFile(upload: UploadedFile, repo: String, uploader: String): JsonObject {
+    let safeName = baseName(upload.filename)
+    if (safeName.isEmpty() || safeName.startsWith(".")) {
+        deleteFileIfExists(upload.path)
+        throw HttpError(400, "invalid filename")
+    }
+    if (upload.size > MAX_UPLOAD_MB * 1024 * 1024) {
+        deleteFileIfExists(upload.path)
+        throw HttpError(413, "文件超过上限 " + MAX_UPLOAD_MB.toString() + "MB")
+    }
+    let repoDir = joinPath(PRIVATE_DIR, repo)
+    ensureDir(repoDir)
+    let dest = joinPath(repoDir, safeName)
+    try {
+        moveFile(upload.path, dest)
+    } catch (e: Exception) {
+        deleteFileIfExists(upload.path)
+        throw e
+    }
+    db().execParams(
+        "INSERT INTO private_packages (repo, name, version, filename, filepath, size, sha256, uploader) " +
+        "VALUES (?,?,?,?,?,?,?,?) " +
+        "ON CONFLICT(repo, filename) DO UPDATE SET " +
+        "filepath=excluded.filepath, size=excluded.size, " +
+        "sha256=excluded.sha256, uploader=excluded.uploader, " +
+        "created_at=datetime('now', 'localtime')",
+        [DbText(repo), DbText(guessName(safeName)), DbText(guessVersion(safeName)),
+         DbText(safeName), DbText(dest), DbInt(upload.size),
+         DbText(upload.sha256), DbText(uploader)])
+    let out = jObj()
+    out.put("filename", jStr(safeName))
+    out.put("size", jInt(upload.size))
+    out.put("sha256", jStr(upload.sha256))
     return out
 }
 

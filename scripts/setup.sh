@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 一次性准备全部依赖 含 stdx openHiTLS 与前端构建产物
+# 一次性准备后端, 前端和加密依赖。
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 bash "$ROOT/scripts/setup-stdx.sh"

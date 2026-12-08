@@ -1,3 +1,5 @@
+// SQLite 表结构, 迁移和初始数据。
+
 package modernmirror
 
 import std.collection.*
@@ -141,6 +143,11 @@ func dbInit(): Unit {
     dbRunAlter("ALTER TABLE repos ADD COLUMN upstreams TEXT NOT NULL DEFAULT '[]'")
     dbRunAlter("ALTER TABLE repos ADD COLUMN quota_mb INTEGER NOT NULL DEFAULT 0")
     dbRunAlter("ALTER TABLE repos ADD COLUMN anonymous INTEGER NOT NULL DEFAULT 0")
+    dbRunAlter("ALTER TABLE sessions ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
+    dbRunAlter("ALTER TABLE sessions ADD COLUMN created_at TEXT NOT NULL DEFAULT ''")
+    db().execParams(
+        "UPDATE sessions SET created_at=datetime('now', 'localtime') WHERE created_at=''",
+        Array<DbValue>())
 }
 
 func dbRunAlter(sql: String): Unit {
@@ -168,59 +175,78 @@ func backfillRepos(): Unit {
     }
 }
 
-func seedAdmin(): Unit {
+func seedAdmin(): String {
     db().execParams("INSERT OR IGNORE INTO groups (name, description) VALUES (?, ?)",
         [DbText("default"), DbText("默认组,新增用户自动加入")])
     let wizardUser = envOr("MODERNMIRROR_ADMIN_USER", "admin").trimAscii()
-    let wizardPass = envOr("MODERNMIRROR_ADMIN_PASSWORD", "admin123")
+    let wizardPassEnv = envOr("MODERNMIRROR_ADMIN_PASSWORD", "").trimAscii()
     let countRow = db().queryOne("SELECT count(*) AS c FROM users", Array<DbValue>())
     let isFirstInstall = match (countRow) {
         case Some(r) => vInt(r, "c") == 0
         case None => true
     }
     if (isFirstInstall) {
+        var wizardPass = wizardPassEnv
+        var generated = false
+        if (wizardPass.isEmpty()) {
+            wizardPass = generateSimplePassword(16)
+            generated = true
+        }
+        if (!generated) {
+            let passwordError = validatePassword(wizardPassEnv, wizardUser)
+            if (!passwordError.isEmpty()) {
+                PASSWORD_WARNING = passwordError
+            }
+        }
         db().execParams(
             "INSERT INTO users (username, password_hash, role, password_algo) VALUES (?, ?, 'admin', 'sm3')",
             [DbText(wizardUser), DbText(hashPassword(wizardPass))])
         db().execParams(
             "INSERT OR IGNORE INTO user_groups (username, group_id) SELECT ?, id FROM groups WHERE name='default'",
             [DbText(wizardUser)])
-    } else if (!wizardPass.isEmpty() && wizardPass != "admin123") {
-        let status = envOr("TRIM_APP_STATUS", "")
-        db().execParams("INSERT OR IGNORE INTO settings (key, value) VALUES ('admin_provisioned', '0')", Array<DbValue>())
-        let statedRow = db().queryOne("SELECT value FROM settings WHERE key='admin_provisioned'", Array<DbValue>())
-        let stated = match (statedRow) {
-            case Some(r) => vText(r, "value")
-            case None => ""
-        }
-        if (stated.isEmpty() || stated == "0" || status == "CONFIG") {
-            let existing = db().queryOne("SELECT username FROM users WHERE username=? AND role='admin'",
-                [DbText(wizardUser)])
-            match (existing) {
-                case Some(_) =>
-                    db().execParams("UPDATE users SET password_hash=?, password_algo='sm3' WHERE username=?",
-                        [DbText(hashPassword(wizardPass)), DbText(wizardUser)])
-                case None =>
-                    let base = db().queryOne("SELECT username FROM users WHERE role='admin' LIMIT 1", Array<DbValue>())
-                    match (base) {
-                        case Some(b) =>
-                            if (vText(b, "username") == "admin") {
-                                db().execParams("UPDATE users SET username=?, password_hash=?, password_algo='sm3' WHERE username='admin'",
-                                    [DbText(wizardUser), DbText(hashPassword(wizardPass))])
-                            }
-                        case None => ()
-                    }
-            }
-            db().execParams("UPDATE users SET mfa_secret=NULL WHERE username=? AND role='admin'", [DbText(wizardUser)])
-            db().execParams("DELETE FROM sessions WHERE username=?", [DbText(wizardUser)])
-            db().execParams(
-                "INSERT OR IGNORE INTO user_groups (username, group_id) SELECT ?, id FROM groups WHERE name='default'",
-                [DbText(wizardUser)])
-            db().execParams("UPDATE settings SET value='1' WHERE key='admin_provisioned'", Array<DbValue>())
-        }
-    } else {
         db().execParams("INSERT OR IGNORE INTO settings (key, value) VALUES ('admin_provisioned', '1')", Array<DbValue>())
+        if (generated) {
+            return wizardPass
+        }
+        return ""
     }
+    db().execParams("INSERT OR IGNORE INTO settings (key, value) VALUES ('admin_provisioned', '0')", Array<DbValue>())
+    let statedRow = db().queryOne("SELECT value FROM settings WHERE key='admin_provisioned'", Array<DbValue>())
+    let stated = match (statedRow) {
+        case Some(r) => vText(r, "value")
+        case None => ""
+    }
+    // 只允许首次初始化使用环境变量密码, 之后重启不再重置密码或清除 MFA。
+    if ((stated.isEmpty() || stated == "0") && !wizardPassEnv.isEmpty() && wizardPassEnv != "admin123") {
+        let passwordError = validatePassword(wizardPassEnv, wizardUser)
+        if (!passwordError.isEmpty()) {
+            PASSWORD_WARNING = passwordError
+        }
+        let existing = db().queryOne("SELECT username FROM users WHERE username=? AND role='admin'",
+            [DbText(wizardUser)])
+        match (existing) {
+            case Some(_) =>
+                db().execParams("UPDATE users SET password_hash=?, password_algo='sm3' WHERE username=?",
+                    [DbText(hashPassword(wizardPassEnv)), DbText(wizardUser)])
+            case None =>
+                let base = db().queryOne("SELECT username FROM users WHERE role='admin' LIMIT 1", Array<DbValue>())
+                match (base) {
+                    case Some(b) =>
+                        if (vText(b, "username") == "admin") {
+                            db().execParams("UPDATE users SET username=?, password_hash=?, password_algo='sm3' WHERE username='admin'",
+                                [DbText(wizardUser), DbText(hashPassword(wizardPassEnv))])
+                        }
+                    case None => ()
+                }
+        }
+        db().execParams("UPDATE users SET mfa_secret=NULL WHERE username=? AND role='admin'", [DbText(wizardUser)])
+        db().execParams("DELETE FROM sessions WHERE username=?", [DbText(wizardUser)])
+        db().execParams(
+            "INSERT OR IGNORE INTO user_groups (username, group_id) SELECT ?, id FROM groups WHERE name='default'",
+            [DbText(wizardUser)])
+    }
+    db().execParams("UPDATE settings SET value='1' WHERE key='admin_provisioned'", Array<DbValue>())
+    return ""
 }
 
 func dbSeed(): Unit {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 启动后端服务 数据目录与端口可用环境变量覆盖
+# 启动后端服务, 数据目录和端口可用环境变量覆盖。
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="$ROOT/target/release/bin/main"
 if [ ! -x "$BIN" ] && [ -x "$ROOT/main" ]; then
@@ -22,7 +22,7 @@ if [ "$(uname -s)" = "Darwin" ]; then
   export DYLD_FALLBACK_LIBRARY_PATH="/opt/homebrew/opt/openssl@3/lib:${DYLD_FALLBACK_LIBRARY_PATH:-}"
 fi
 
-# 追加仓颉运行时库路径 优先使用随包附带的运行时 兼容未执行 envsetup 的终端
+# 追加仓颉运行时库路径, 优先使用随包附带的运行时。
 CJ_HOME="${CANGJIE_HOME:-$HOME/cangjie}"
 RUNTIME_DIR=""
 if [ -d "$ROOT/runtime/lib" ]; then

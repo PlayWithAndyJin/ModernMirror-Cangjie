@@ -1,3 +1,5 @@
+// 团队 Logo 的上传, 读取和校验。
+
 package modernmirror
 
 import stdx.net.http.*

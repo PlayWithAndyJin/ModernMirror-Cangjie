@@ -1,3 +1,5 @@
+// 审计日志查询页面。
+
 import React, { useEffect, useMemo, useState } from 'react'
 import { Button, Card, Input, Select, Space, Table, Tag, Typography, message } from 'antd'
 import { DownloadOutlined } from '@ant-design/icons'
@@ -5,6 +7,8 @@ import { api, fmtBytes } from '../api'
 import PageHeader from '../PageHeader'
 
 const EVENT_META = {
+  'login.success': ['登录成功', 'green'],
+  'login.logout': ['退出登录', 'default'],
   'login.fail': ['登录失败', 'red'],
   'login.disabled': ['账号已禁用', 'red'],
   'login.mfa_fail': ['动态码校验失败', 'red'],
@@ -74,6 +78,10 @@ function describe(row) {
     if (value !== undefined && value !== null && value !== '') parts.push(`${label}：${value}`)
   }
   switch (e) {
+    case 'login.success':
+      push('用户', row.user); push('方式', row.method === 'mfa' ? '密码和动态码' : '密码'); break
+    case 'login.logout':
+      push('用户', row.user); break
     case 'login.fail':
     case 'login.mfa_fail':
     case 'login.disabled':
@@ -232,7 +240,7 @@ export default function Audit() {
           rowKey={(r, i) => String(i)}
           dataSource={filtered}
           columns={columns}
-          size="middle"
+          size="medium"
           pagination={{ pageSize: 20, showSizeChanger: true }}
         />
       </Card>

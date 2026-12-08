@@ -1,9 +1,14 @@
+// HTTP 入口, 路由分发, 限流, 上传解析和静态文件。
+
 package modernmirror
 
 import std.collection.*
+import std.console.*
 import std.fs.*
 import std.io.*
 import std.convert.*
+import std.posix.*
+import stdx.crypto.digest.*
 import stdx.encoding.json.*
 import stdx.net.http.*
 
@@ -29,6 +34,38 @@ class MultipartPart {
         this.filename = filename
         this.data = data
     }
+}
+
+class UploadedFile {
+    let filename: String
+    let path: String
+    let size: Int64
+    let sha256: String
+
+    init(filename: String, path: String, size: Int64, sha256: String) {
+        this.filename = filename
+        this.path = path
+        this.size = size
+        this.sha256 = sha256
+    }
+}
+
+func multipartBoundary(contentType: String): String {
+    let marker = "boundary="
+    let idx = contentType.indexOf(marker)
+    var boundary = ""
+    if (let Some(i) <- idx) {
+        boundary = contentType[i + marker.size..]
+        if (boundary.startsWith("\"")) {
+            boundary = boundary[1..]
+            let end = boundary.indexOf("\"")
+            match (end) {
+                case Some(e) => boundary = boundary[0..e]
+                case None => ()
+            }
+        }
+    }
+    return boundary
 }
 
 func corsHeaders(builder: HttpResponseBuilder): HttpResponseBuilder {
@@ -305,6 +342,121 @@ func multipartFile(req: HttpRequest, limit: Int64): MultipartPart {
     throw HttpError(422, "请选择要上传的文件")
 }
 
+// 大文件上传直接流式写入临时文件, 避免整包读入内存。
+func multipartFileToTemp(req: HttpRequest, limit: Int64, tmpDirPath: String): UploadedFile {
+    let boundary = multipartBoundary(headerOrEmpty(req, "content-type"))
+    if (boundary.isEmpty()) {
+        throw HttpError(400, "缺少 multipart 边界")
+    }
+    let declared = headerOrEmpty(req, "content-length")
+    if (!declared.isEmpty()) {
+        match (Int64.tryParse(declared)) {
+            case Some(n) =>
+                if (n > limit + 1024 * 1024) {
+                    throw HttpError(413, "请求内容超过上限")
+                }
+            case None => ()
+        }
+    }
+    let input = req.body
+    let buf = Array<Byte>(65536, repeat: 0)
+    var pending = ArrayList<Byte>()
+    var headerEnd: Int64 = -1
+    while (true) {
+        let n = input.read(buf)
+        if (n <= 0) {
+            break
+        }
+        for (i in 0..n) {
+            pending.add(buf[i])
+        }
+        if (pending.size > 64 * 1024) {
+            throw HttpError(400, "multipart 头部过大")
+        }
+        headerEnd = indexOfBytes(pending.toArray(), crlfBytes(), 0)
+        if (headerEnd >= 0) {
+            break
+        }
+    }
+    if (headerEnd < 0) {
+        throw HttpError(400, "上传内容不完整")
+    }
+    let headRaw = pending.toArray()
+    let headerText = String.fromUtf8(sliceBytes(headRaw, 0, headerEnd))
+    var filename = ""
+    for (line in headerText.split("\r\n")) {
+        let low = line.toAsciiLower()
+        if (low.startsWith("content-disposition:")) {
+            filename = headerParam(line, "filename")
+        }
+    }
+    let safeName = baseName(filename)
+    if (safeName.isEmpty() || safeName.startsWith(".")) {
+        throw HttpError(422, "请选择要上传的文件")
+    }
+    let delimiter = ("\r\n--" + boundary).toArray()
+    let tmpPath = joinPath(tmpDirPath, "up-" + randomHex(12))
+    let out = File.create(tmpPath)
+    let hasher = SHA256()
+    var size: Int64 = 0
+    var bodyPending = ArrayList<Byte>()
+    for (i in headerEnd + 4..headRaw.size) {
+        bodyPending.add(headRaw[i])
+    }
+    var finished = false
+    try {
+        while (true) {
+            let raw = bodyPending.toArray()
+            let hit = indexOfBytes(raw, delimiter, 0)
+            if (hit >= 0) {
+                let chunk = sliceBytes(raw, 0, hit)
+                if (chunk.size > 0) {
+                    size = size + Int64(chunk.size)
+                    if (size > limit) {
+                        throw HttpError(413, "文件超过上限")
+                    }
+                    out.write(chunk)
+                    hasher.write(chunk)
+                }
+                finished = true
+                break
+            }
+            let keep = Int64(delimiter.size - 1)
+            if (Int64(raw.size) > keep) {
+                let writeEnd = Int64(raw.size) - keep
+                let chunk = sliceBytes(raw, 0, writeEnd)
+                size = size + Int64(chunk.size)
+                if (size > limit) {
+                    throw HttpError(413, "文件超过上限")
+                }
+                out.write(chunk)
+                hasher.write(chunk)
+                let rest = ArrayList<Byte>()
+                for (i in writeEnd..Int64(raw.size)) {
+                    rest.add(raw[i])
+                }
+                bodyPending = rest
+            }
+            let n = input.read(buf)
+            if (n <= 0) {
+                break
+            }
+            for (i in 0..n) {
+                bodyPending.add(buf[i])
+            }
+        }
+        if (!finished) {
+            throw HttpError(400, "上传内容不完整")
+        }
+    } catch (e: Exception) {
+        out.close()
+        deleteFileIfExists(tmpPath)
+        throw e
+    }
+    out.close()
+    return UploadedFile(safeName, tmpPath, size, hexEncode(hasher.finish()))
+}
+
 func frontendDist(): String {
     let candidates = ArrayList<String>()
     let fromEnv = envOr("MODERNMIRROR_DIST", "")
@@ -358,12 +510,13 @@ func serveFile(ctx: HttpContext, filePath: String, downloadName!: String = ""): 
     if (!fileExists(filePath)) {
         throw HttpError(404, "not found")
     }
-    let data = readAllBytes(filePath)
-    corsHeaders(ctx.responseBuilder.status(200).header("content-type", mimeType(filePath)))
+    corsHeaders(ctx.responseBuilder.status(200)
+        .header("content-type", mimeType(filePath))
+        .header("content-length", fileSize(filePath).toString()))
     if (!downloadName.isEmpty()) {
         ctx.responseBuilder.header("content-disposition", "attachment; filename=\"" + downloadName + "\"")
     }
-    ctx.responseBuilder.body(data)
+    ctx.responseBuilder.body(FileBody(filePath))
 }
 
 func serveStatic(ctx: HttpContext, rel: String): Unit {
@@ -417,8 +570,9 @@ func docsAllowed(ctx: HttpContext): (Bool, String) {
     let cookie = cookieValue(ctx.request, "modernmirror_docok")
     if (!cookie.isEmpty()) {
         let row = db().queryOne(
-            "SELECT username FROM sessions WHERE token=? AND expires > datetime('now', 'localtime')",
-            [DbText(cookie)])
+            "SELECT username FROM sessions WHERE token=? AND expires > datetime('now', 'localtime') " +
+            "AND created_at > datetime('now', 'localtime', ?)",
+            [DbText(cookie), DbText(sessionMaxAgeOffset())])
         match (row) {
             case Some(s) =>
                 match (getUserByName(vText(s, "username"))) {
@@ -437,7 +591,14 @@ func docsAllowed(ctx: HttpContext): (Bool, String) {
 func handleRequest(ctx: HttpContext): Unit {
     let ip = clientIp(ctx.request)
     try {
-        if (!rateLimitCheck(ip)) {
+        let method = ctx.request.method
+        let path = ctx.request.url.path
+        // 包管理器一次安装会发很多下载请求, 单独用下载桶, 避免正常构建被限流。
+        let isDownload = path == "/proxy" || path.startsWith("/proxy/") ||
+            path.startsWith("/pkg/") || path.startsWith("/simple/")
+        let limit = if (isDownload) { DOWNLOAD_RATE_LIMIT } else { RATE_LIMIT }
+        let bucket = if (isDownload) { "dl:" + ip } else { "api:" + ip }
+        if (method != "OPTIONS" && !rateLimitCheck(bucket, limit: limit)) {
             throw HttpError(429, "太频繁, 触发限流")
         }
         routeRequest(ctx, ip)
@@ -545,32 +706,79 @@ func routeRequest(ctx: HttpContext, ip: String): Unit {
     throw HttpError(404, "Not Found")
 }
 
+func ansiColor(text: String, code: String, on: Bool): String {
+    if (!on) {
+        return text
+    }
+    return "\u{1B}[" + code + "m" + text + "\u{1B}[0m"
+}
+
+func colorEnabled(): Bool {
+    if (!envOr("NO_COLOR", "").isEmpty()) {
+        return false
+    }
+    return isatty(1)
+}
+
+func printStartupBanner(adminPass: String, bindHost: String): Unit {
+    let on = colorEnabled()
+    let rule = ansiColor("────────────────────────────────────────────────────", "2", on)
+    println(rule)
+    println("  " + ansiColor("ModernMirror 仓颉后端已启动", "1;32", on))
+    println("  " + ansiColor("http://" + bindHost + ":" + PORT.toString(), "1;36", on))
+    if (!adminPass.isEmpty()) {
+        let user = envOr("MODERNMIRROR_ADMIN_USER", "admin").trimAscii()
+        println("")
+        println("  " + ansiColor("首次启动已生成管理员密码", "1;33", on))
+        println("  用户名  " + user)
+        println("  密  码  " + ansiColor(adminPass, "1;31", on))
+        println("  请立即登录并修改密码")
+    }
+    if (!PASSWORD_WARNING.isEmpty()) {
+        println("")
+        println("  " + ansiColor("环境变量中的管理员密码强度不足", "1;33", on))
+        println("  " + PASSWORD_WARNING)
+        println("  已按原值写入, 建议登录后立即修改")
+    }
+    if (ADMIN_TOKEN == "admin-token") {
+        println("")
+        println("  " + ansiColor("使用默认管理 Token admin-token", "1;33", on))
+        println("  对外部署请设置 MODERNMIRROR_TOKEN 环境变量")
+    }
+    if (MASTER_KEY_SOURCE == "generated") {
+        println("")
+        println("  " + ansiColor("已自动生成数据安全主密钥", "1;33", on))
+        println("  " + ansiColor(MASTER_KEY_PATH, "1;36", on))
+        println("  该文件用于保护 MFA 密钥与审计日志")
+        println("  请备份且不要提交到版本库, 丢失将无法恢复")
+    }
+    println(rule)
+    Console.stdOut.flush()
+}
+
 main(): Int64 {
+    if (!cryptoInit()) {
+        eprintln("!!! 国密安全模块初始化失败, 拒绝启动 (令牌与主密钥需要安全随机源)")
+        return 1
+    }
     initConfig()
     dbInit()
     dbSeed()
-    seedAdmin()
+    let generatedAdminPass = seedAdmin()
     migrateCryptoData()
-    if (!cryptoInit()) {
-        eprintln("警告 国密安全模块初始化失败 将使用仓颉标准库兜底")
-    }
     ensureDir(CACHE_DIR)
     ensureDir(PRIVATE_DIR)
     startCleanupScheduler()
     if (ADMIN_TOKEN == "admin-token") {
-        eprintln("!!! 警告 使用默认管理 Token admin-token，对外部署请设置 MODERNMIRROR_TOKEN 环境变量")
         auditEvent("startup.warn", "local")
     }
-    if (MASTER_KEY_SOURCE == "generated") {
-        eprintln("!!! 已自动生成数据安全主密钥 " + MASTER_KEY_PATH)
-        eprintln("    该文件用于保护 MFA 密钥与审计日志，请务必备份且不要提交到版本库，丢失将无法恢复")
-    }
+    let bindHost = if (HOST.isEmpty()) { "0.0.0.0" } else { HOST }
     let server = ServerBuilder()
-        .addr(if (HOST.isEmpty()) { "0.0.0.0" } else { HOST })
+        .addr(bindHost)
         .port(PORT)
         .distributor(RouteDistributor())
         .build()
-    println("ModernMirror 仓颉后端已启动 http://" + HOST + ":" + PORT.toString())
+    printStartupBanner(generatedAdminPass, bindHost)
     server.serve()
     cryptoCleanup()
     return 0

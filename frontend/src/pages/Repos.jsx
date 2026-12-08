@@ -1,3 +1,5 @@
+// 镜像仓库管理和客户端配置页面。
+
 import React, { useEffect, useState } from 'react'
 import {
   Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table,
@@ -254,11 +256,11 @@ export default function Repos() {
     const base = `${origin}/proxy/${repo.name}`
     const anon = !!repo.anonymous
     const token = '<API密钥>'
-    // 需要鉴权时统一用 Basic 凭据: 用户名任意, 密码位置填 API 密钥
+    // 需要鉴权时统一使用 Basic 凭据, 用户名任意, 密码位置填 API 密钥。
     const authBase = anon ? base : `${window.location.protocol}//<用户名>:${token}@${host}/proxy/${repo.name}`
     switch (repo.type) {
       case 'pypi': {
-        // pip 会基于 index-url 拼出包文件的相对链接, 用 ?token= 时子请求会丢凭据, 因此用 Basic 认证
+        // pip 的子请求会丢失 token 参数, 因此使用 Basic 认证。
         const lines = [`pip config set global.index-url "${authBase}/simple/"`]
         if (window.location.protocol === 'http:') {
           lines.push(`pip config set global.trusted-host ${hostname}`)
@@ -266,7 +268,7 @@ export default function Repos() {
         return lines.join('\n')
       }
       case 'npm': {
-        // npm 不支持在 registry 地址里带 query, 令牌必须写进 .npmrc 的 _authToken
+        // npm 的 registry 地址不能带查询参数, 令牌必须写入配置文件。
         const lines = [`npm config set registry "${base}/"`]
         if (!anon) {
           lines.push(`npm config set //${host}/proxy/${repo.name}/:_authToken "${token}"`)
@@ -395,7 +397,7 @@ export default function Repos() {
         title={modal === 'add' ? '添加仓库' : `编辑仓库: ${modal?.name || ''}`}
         onCancel={() => setModal(null)}
         footer={null}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form
           form={form}

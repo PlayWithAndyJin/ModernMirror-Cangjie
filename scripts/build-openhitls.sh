@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 构建 openHiTLS 静态库 输出到 .deps 目录 供 crypto.cj 静态链接
+# 构建 openHiTLS 静态库。
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEPS="$ROOT/.deps"
 SRC="${OPENHITLS_SRC_DIR:-$DEPS/hitls-src}"

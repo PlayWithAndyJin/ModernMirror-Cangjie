@@ -1,8 +1,11 @@
+// 管理员接口, 覆盖用户, 用户组, 仓库, 设置和审计。
+
 package modernmirror
 
 import std.collection.*
 import std.regex.*
 import std.fs.*
+import std.io.*
 import std.convert.*
 import stdx.encoding.json.*
 import stdx.net.http.*
@@ -232,8 +235,9 @@ func adminAddUser(ctx: HttpContext, ip: String): Unit {
         throw HttpError(400, error)
     }
     let password = jsonGetString(body, "password")
-    if (password.size < 8) {
-        throw HttpError(400, "密码至少 8 位")
+    let passwordError = validatePassword(password, username)
+    if (!passwordError.isEmpty()) {
+        throw HttpError(400, passwordError)
     }
     let enabled = jsonGetBool(body, "enabled", def: true)
     try {
@@ -287,11 +291,13 @@ func adminUpdateUser(ctx: HttpContext, ip: String, username: String): Unit {
     }
     let password = jsonGetString(body, "password")
     if (!password.isEmpty()) {
-        if (password.size < 8) {
-            throw HttpError(400, "密码至少 8 位")
+        let passwordError = validatePassword(password, username)
+        if (!passwordError.isEmpty()) {
+            throw HttpError(400, passwordError)
         }
         db().execParams("UPDATE users SET password_hash=?, password_algo='sm3' WHERE username=?",
             [DbText(hashPassword(password)), DbText(username)])
+        db().execParams("DELETE FROM sessions WHERE username=?", [DbText(username)])
     }
     let role = jsonGetString(body, "role")
     if (!role.isEmpty() && role != "admin" && role != "user") {
@@ -338,7 +344,7 @@ func adminDeleteUser(ctx: HttpContext, ip: String, username: String): Unit {
 func adminResetMfa(ctx: HttpContext, ip: String, username: String): Unit {
     requireAdmin(ctx, ip)
     let affected = db().execParams("UPDATE users SET mfa_secret=NULL WHERE username=?", [DbText(username)])
-    // 同时丢掉未确认的待生效密钥，避免用户重新绑定时被旧状态干扰
+    // 同时清除未确认的待生效密钥, 避免用户重新绑定时受到旧状态干扰。
     setSetting("pending_mfa:" + username, "")
     audit("user.mfa_reset", ip, auditDetail([("user", username)]))
     let obj = jObj()
@@ -561,7 +567,7 @@ func adminListRepos(ctx: HttpContext, ip: String): Unit {
             arr.add(rowToJson(row))
         }
     } else {
-        // 普通用户可见: 自己所在组获得下载授权的仓库 + 允许匿名下载的仓库。
+        // 普通用户可见自己所在组授权的仓库和允许匿名下载的仓库。
         let visible = db().query(
             "SELECT * FROM repos WHERE enabled=1 AND (anonymous=1 OR name IN (" +
             "SELECT gr.repo FROM group_repos gr JOIN user_groups ug ON ug.group_id = gr.group_id " +
@@ -645,9 +651,15 @@ func adminDeleteRepo(ctx: HttpContext, ip: String, name: String): Unit {
     }
     db().execParams("DELETE FROM private_packages WHERE repo=?", [DbText(name)])
     db().execParams("DELETE FROM group_repos WHERE repo=?", [DbText(name)])
+    db().execParams("DELETE FROM cache_entries WHERE repo=?", [DbText(name)])
     let affected = db().execParams("DELETE FROM repos WHERE name=?", [DbText(name)])
     try {
         removeIfExists(joinPath(PRIVATE_DIR, name), recursive: true)
+    } catch (e: Exception) {
+        (e)
+    }
+    try {
+        removeIfExists(joinPath(CACHE_DIR, name), recursive: true)
     } catch (e: Exception) {
         (e)
     }
@@ -659,7 +671,7 @@ func adminDeleteRepo(ctx: HttpContext, ip: String, name: String): Unit {
 }
 
 func adminPing(ctx: HttpContext, ip: String): Unit {
-    requireSession(ctx, ip)
+    requireAdmin(ctx, ip)
     let details = jObj()
     let latency = jObj()
     let repos = db().query("SELECT name, upstream, upstreams FROM repos WHERE enabled=1", Array<DbValue>())
@@ -718,7 +730,7 @@ func adminPing(ctx: HttpContext, ip: String): Unit {
 }
 
 func adminStats(ctx: HttpContext, ip: String): Unit {
-    requireSession(ctx, ip)
+    requireAdmin(ctx, ip)
     let perRepo = JsonArray()
     var totalFiles: Int64 = 0
     var totalHits: Int64 = 0
@@ -774,7 +786,8 @@ func adminListPackages(ctx: HttpContext, ip: String): Unit {
             "WHERE ug.username=? AND (gr.can_download=1 OR gr.can_upload=1)", [DbText(a.username())])
         for (item in allowed) {
             for (row in db().query(
-                "SELECT * FROM private_packages WHERE repo=? ORDER BY repo, filename",
+                "SELECT repo, name, version, filename, size, sha256, created_at " +
+                "FROM private_packages WHERE repo=? ORDER BY repo, filename",
                 [DbText(vText(item, "repo"))])) {
                 arr.add(rowToJson(row))
             }
@@ -796,9 +809,9 @@ func adminUploadPackage(ctx: HttpContext, ip: String, repo: String): Unit {
         repo.contains("\\") || repo == "default") {
         throw HttpError(400, "请在「仓库路径名」输入具体的仓库名后再上传 (如 pypi、mypkg)")
     }
-    let part = multipartFile(ctx.request, (MAX_UPLOAD_MB + 4) * 1024 * 1024)
+    let upload = multipartFileToTemp(ctx.request, MAX_UPLOAD_MB * 1024 * 1024, tmpDir())
     let uploader = if (actor.hasUser()) { actor.username() } else { "cli" }
-    let result = saveUpload(part, repo, uploader)
+    let result = saveUploadFromFile(upload, repo, uploader)
     let detail = jObj()
     detail.put("repo", jStr(repo))
     detail.put("file", jStr(jsonGetString(result, "filename")))
@@ -829,8 +842,87 @@ func adminDeletePackage(ctx: HttpContext, ip: String, repo: String, filename: St
     }
 }
 
+// 从日志尾部反向读取最后 limit 行, 避免整文件读入后再解密。
+func readAuditTail(limit: Int64): ArrayList<String> {
+    let out = ArrayList<String>()
+    if (!fileExists(AUDIT_LOG)) {
+        return out
+    }
+    let size = fileSize(AUDIT_LOG)
+    var window: Int64 = 256 * 1024
+    while (true) {
+        var start = size - window
+        if (start < 0) {
+            start = 0
+        }
+        let f = File(AUDIT_LOG, OpenMode.Read)
+        if (start > 0) {
+            f.seek(SeekPosition.Begin(start))
+        }
+        let buf = Array<Byte>(65536, repeat: 0)
+        let all = ArrayList<Byte>()
+        while (true) {
+            let n = f.read(buf)
+            if (n <= 0) {
+                break
+            }
+            for (i in 0..n) {
+                all.add(buf[i])
+            }
+        }
+        f.close()
+        var raw = all.toArray()
+        if (start > 0) {
+            var nl: Int64 = -1
+            for (i in 0..raw.size) {
+                if (raw[i] == 10) {
+                    nl = i
+                    break
+                }
+            }
+            if (nl < 0) {
+                // 整个窗口还在同一行内, 扩大窗口重试。
+                if (start == 0) {
+                    break
+                }
+                window = window * 2
+                if (window > size) {
+                    window = size
+                }
+                continue
+            }
+            raw = sliceBytes(raw, nl + 1, Int64(raw.size))
+        }
+        out.clear()
+        let text = String.fromUtf8(raw)
+        for (line in text.split("\n")) {
+            if (!line.isEmpty()) {
+                out.add(line)
+            }
+        }
+        if (Int64(out.size) >= limit || start == 0) {
+            break
+        }
+        window = window * 2
+        if (window > size) {
+            window = size
+        }
+    }
+    let trimmed = ArrayList<String>()
+    var from: Int64 = 0
+    if (Int64(out.size) > limit) {
+        from = Int64(out.size) - limit
+    }
+    var i = from
+    while (i < out.size) {
+        trimmed.add(out[i])
+        i = i + 1
+    }
+    return trimmed
+}
+
 func adminListAudit(ctx: HttpContext, ip: String): Unit {
-    requireSession(ctx, ip)
+    requireAdmin(ctx, ip)
     var limit = queryInt(ctx.request, "limit", def: 200)
     if (limit < 1) {
         limit = 1
@@ -839,44 +931,32 @@ func adminListAudit(ctx: HttpContext, ip: String): Unit {
         limit = 1000
     }
     let arr = JsonArray()
-    if (fileExists(AUDIT_LOG)) {
-        let text = String.fromUtf8(readAllBytes(AUDIT_LOG))
-        let lines = ArrayList<String>()
-        for (line in text.split("\n")) {
-            if (!line.isEmpty()) {
-                lines.add(line)
-            }
-        }
-        var start = 0
-        if (Int64(lines.size) > limit) {
-            start = Int64(lines.size) - limit
-        }
-        var i = start
-        while (i < lines.size) {
-            let line = lines[i]
-            var payload = ""
-            try {
-                if (line.startsWith("sm|")) {
-                    payload = decryptText(line[3..])
-                } else if (line.startsWith("enc|")) {
-                    payload = decryptText(line[4..])
-                } else if (line.startsWith("plain|")) {
-                    payload = line[6..]
-                    if (payload.startsWith("enc:")) {
-                        payload = decryptText(payload)
-                    }
-                } else {
-                    payload = line
+    let lines = readAuditTail(limit)
+    var i = 0
+    while (i < lines.size) {
+        let line = lines[i]
+        var payload = ""
+        try {
+            if (line.startsWith("sm|")) {
+                payload = decryptText(line[3..])
+            } else if (line.startsWith("enc|")) {
+                payload = decryptText(line[4..])
+            } else if (line.startsWith("plain|")) {
+                payload = line[6..]
+                if (payload.startsWith("enc:")) {
+                    payload = decryptText(payload)
                 }
-                match (jsonParseValue(payload.trimAscii())) {
-                    case Some(value) => arr.add(value)
-                    case None => ()
-                }
-            } catch (e: Exception) {
-                (e)
+            } else {
+                payload = line
             }
-            i = i + 1
+            match (jsonParseValue(payload.trimAscii())) {
+                case Some(value) => arr.add(value)
+                case None => ()
+            }
+        } catch (e: Exception) {
+            (e)
         }
+        i = i + 1
     }
     respondJsonArray(ctx, 200, arr)
 }

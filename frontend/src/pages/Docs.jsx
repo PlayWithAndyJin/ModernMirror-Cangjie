@@ -1,3 +1,5 @@
+// 使用文档和客户端配置示例页面。
+
 import React from 'react'
 import { Button, Card, Typography, theme } from 'antd'
 import { DownloadOutlined } from '@ant-design/icons'
@@ -191,7 +193,7 @@ export default function Docs() {
         </Paragraph>
         <ol style={{ paddingLeft: 20 }}>
           <Li>username 必填; 用户名仅支持字母、数字、下划线与短横线, 长度为 2 至 32 位。</Li>
-          <Li>password 可选; 未填写时系统生成随机密码, 并在导入结果中显示一次, 请及时保存。</Li>
+          <Li>password 可选; 未填写时系统生成随机密码, 并在导入结果中显示一次, 请及时保存。自定义密码需至少 12 位, 且不能是常见弱口令、纯数字或包含用户名。</Li>
           <Li>role 可选, 取值为 user 或 admin, 缺省为 user。</Li>
           <Li>groups 可选; 多个组用逗号分隔或使用数组表示, 留空时用户不会加入任何组; 不存在的组会自动创建。</Li>
           <Li>已存在的用户不会修改密码; 若文件中要求的角色与该用户当前角色不同, 会列入失败原因且不做变更。</Li>
@@ -290,7 +292,7 @@ sha256sum demo.whl`}</Code>
 
       <div style={{ padding: '8px 4px 24px', textAlign: 'center' }}>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          ModernMirror 使用文档 v1.2.1
+          ModernMirror 使用文档 v26.50.1
         </Typography.Text>
       </div>
     </>

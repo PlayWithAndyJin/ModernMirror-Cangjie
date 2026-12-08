@@ -54,18 +54,18 @@ description: 将本机的 pip、npm、Go、Maven 与 Gradle、Composer、Helm、
 当管理员提供成员名单时, 可协助生成 ModernMirror 支持的模板文件并完成导入。
 
 ### 文件格式
-支持 CSV、JSON、TOML、TXT, 模板可在应用内 用户组权限 -> 批量导入 中下载。
+支持 CSV、JSON、TOML、TXT, 模板可在应用内 用户管理 -> 批量导入 中下载, 也可直接访问 /templates/members.<扩展名>。
 
 字段:
-- username: 必填, 仅允许字母、数字、下划线、短横线, 长度 2 至 32 位。
-- password: 可选; 留空时系统生成随机密码, 结果中只显示一次。
+- username: 必填, 不能包含空白字符, 最长 64 位; 建议仅使用字母、数字、下划线、短横线。
+- password: 可选; 留空时系统生成随机密码, 结果中只显示一次。自定义密码需至少 12 位, 且不能是常见弱口令、纯数字、重复片段或包含用户名。
 - role: 可选, user 或 admin, 缺省为 user; 使用 admin 前必须与用户确认。
-- groups: 可选, 多个组用逗号分隔或数组表示; 留空时加入执行导入的当前组; 不存在的组会自动创建。
+- groups: 可选, 多个组用逗号分隔或数组表示; 不存在的组会自动创建。通过用户组页导入时留空会加入当前组, 通过用户管理页导入时留空则不加入任何组。
 
 示例 CSV:
 ```
 username,password,role,groups
-alice,ChangeMe123,user,"devteam,qa"
+alice,Example-Strong-2024,user,"devteam,qa"
 bob,,user,devteam
 ```
 
@@ -76,12 +76,12 @@ bob,,user,devteam
 4. 不要将密码写入日志、截图或项目代码。
 
 ### 通过接口导入
-1. 查询目标组 ID:
-   `curl -s -H "X-Auth-Token: $TOKEN" "http://$HOST:$PORT/admin/groups"`
-2. 上传文件:
-   `curl -s -H "X-Auth-Token: $TOKEN" -F "file=@members.csv" "http://$HOST:$PORT/admin/groups/<组ID>/members/import"`
-3. 将返回中的 created、added_to_group、errors 汇总给用户; 初始密码仅在 created 中返回一次。
-4. 若返回 403, 确认 $TOKEN 属于管理员账号; 若 400, 按返回的中文原因修正文件后重试。
+应用内 用户管理 页的批量导入对应接口:
+`curl -s -H "X-Auth-Token: $TOKEN" -F "file=@members.csv" "http://$HOST:$PORT/admin/users/import"`
+若要导入到指定用户组, 也可用该组接口:
+`curl -s -H "X-Auth-Token: $TOKEN" -F "file=@members.csv" "http://$HOST:$PORT/admin/groups/<组ID>/members/import"`
+将返回中的 created、added_to_group、errors 汇总给用户; 初始密码仅在 created 中返回一次。
+若返回 403, 确认 $TOKEN 属于管理员账号; 若 400, 按返回的中文原因修正文件后重试。
 
 ## 收尾
 1. 列出本次全部被修改的文件与对应回滚命令, 供用户核对。

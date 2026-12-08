@@ -1,3 +1,5 @@
+// SQLite 连接封装和全局互斥。
+
 package modernmirror
 
 import std.collection.*

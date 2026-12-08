@@ -1,3 +1,5 @@
+// 登录, MFA, API 密钥和密码接口。
+
 package modernmirror
 
 import std.collection.*
@@ -43,7 +45,7 @@ func handleAuthRoute(ctx: HttpContext, ip: String, path: String, method: String)
         return
     }
     if (sub == "logout" && method == "POST") {
-        authLogout(ctx)
+        authLogout(ctx, ip)
         return
     }
     if (sub == "me" && method == "GET") {
@@ -120,12 +122,15 @@ func authLogin(ctx: HttpContext, ip: String): Unit {
                 return
             }
             let token = createSession(username, 2)
+            audit("login.success", ip, auditDetail([("user", username), ("method", "password")]))
             let out = jObj()
             out.put("mfa_required", jBool(false))
             out.put("token", jStr(token))
             out.put("user", publicUser(current))
             respondJsonObject(ctx, 200, out)
         case None =>
+            // 用户不存在时也跑一次同等代价的哈希, 避免用响应耗时枚举用户名。
+            let _ = hashPassword(password)
             audit("login.fail", ip, auditDetail([("user", username)]))
             throw HttpError(401, "用户名或密码错误")
     }
@@ -151,12 +156,20 @@ func authVerifyTotp(ctx: HttpContext, ip: String): Unit {
                 case None => ()
             }
             if (!ok) {
+                db().execParams("UPDATE sessions SET attempts=attempts+1 WHERE token=?",
+                    [DbText(sessionHash(nonce))])
                 audit("login.mfa_fail", ip, auditDetail([("user", username)]))
+                if (vInt(s, "attempts") + 1 >= 5) {
+                    // 同一个 nonce 连续错 5 次就作废, 必须重新输入密码。
+                    db().execParams("DELETE FROM sessions WHERE token=?", [DbText(sessionHash(nonce))])
+                    throw HttpError(429, "动态码错误次数过多, 请重新登录")
+                }
                 throw HttpError(401, "动态码不正确")
             }
             let token = completeSession(nonce)
             match (token) {
                 case Some(t) =>
+                    audit("login.success", ip, auditDetail([("user", username), ("method", "mfa")]))
                     let out = jObj()
                     out.put("token", jStr(t))
                     respondJsonObject(ctx, 200, out)
@@ -166,9 +179,15 @@ func authVerifyTotp(ctx: HttpContext, ip: String): Unit {
     }
 }
 
-func authLogout(ctx: HttpContext): Unit {
+func authLogout(ctx: HttpContext, ip: String): Unit {
     let token = extractToken(ctx.request)
     if (!token.isEmpty()) {
+        let sess = getSession(token)
+        match (sess) {
+            case Some(s) =>
+                audit("login.logout", ip, auditDetail([("user", vText(s, "username"))]))
+            case None => ()
+        }
         revokeSession(token)
     }
     respondOk(ctx)
@@ -185,11 +204,14 @@ func authChangePassword(ctx: HttpContext, ip: String): Unit {
     if (!verifyPassword(oldPassword, a.userValue("password_hash"))) {
         throw HttpError(403, "旧密码不正确")
     }
-    if (newPassword.size < 8) {
-        throw HttpError(400, "新密码至少 8 位")
+    let passwordError = validatePassword(newPassword, a.username(), oldPassword: oldPassword)
+    if (!passwordError.isEmpty()) {
+        throw HttpError(400, passwordError)
     }
     db().execParams("UPDATE users SET password_hash=?, password_algo='sm3' WHERE username=?",
         [DbText(hashPassword(newPassword)), DbText(a.username())])
+    // 改密后让所有旧会话立即失效, 泄露的令牌不能继续使用。
+    db().execParams("DELETE FROM sessions WHERE username=?", [DbText(a.username())])
     audit("user.password_change", ip, auditDetail([("user", a.username())]))
     respondOk(ctx)
 }

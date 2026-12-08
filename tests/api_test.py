@@ -1,8 +1,4 @@
-"""接口与权限的端到端测试 需要全新的数据目录
-
-用法 先启动一个空数据目录的服务 再执行
-MM_BASE=http://127.0.0.1:8899 python3 tests/api_test.py
-"""
+"""接口与权限的端到端测试。"""
 
 import base64, hashlib, hmac, json, os, struct, time, urllib.request, urllib.error
 
@@ -64,29 +60,26 @@ st, data = login("admin", "admin123")
 check("login admin", st == 200 and data.get("mfa_required") is False)
 TOKEN = data["token"]
 
-# ---- users CRUD ----
-st, _, _ = call("POST", "/admin/users", {"username": "alice", "password": "alicepass1", "role": "user"}, TOKEN)
+st, _, _ = call("POST", "/admin/users", {"username": "alice", "password": "Nebula-Fox-2024!", "role": "user"}, TOKEN)
 check("create user alice", st == 200, st)
-st, _, _ = call("POST", "/admin/users", {"username": "bob", "password": "bobpass11", "role": "user"}, TOKEN)
+st, _, _ = call("POST", "/admin/users", {"username": "bob", "password": "Quasar-Owl-2024!", "role": "user"}, TOKEN)
 check("create user bob", st == 200, st)
 st, _, users = call("GET", "/admin/users", None, TOKEN)
 check("list users has alice/bob", st == 200 and {u["username"] for u in users} >= {"alice", "bob"})
-st, _, _ = call("PUT", "/admin/users/alice", {"password": "alicepass2", "enabled": True}, TOKEN)
+st, _, _ = call("PUT", "/admin/users/alice", {"password": "Nebula-Fox-2025!", "enabled": True}, TOKEN)
 check("update alice password", st == 200, st)
-st, d = login("alice", "alicepass2")
+st, d = login("alice", "Nebula-Fox-2025!")
 check("alice login new password", st == 200 and d.get("token"))
 alice_token = d["token"]
 
 st, _, _ = call("PUT", "/admin/users/bob", {"enabled": False}, TOKEN)
 check("disable bob", st == 200, st)
-st, d = login("bob", "bobpass11")
+st, d = login("bob", "Quasar-Owl-2024!")
 check("bob login denied", st == 403, st)
 
-# cannot demote self
 st, _, _ = call("PUT", "/admin/users/admin", {"role": "user"}, TOKEN)
 check("cannot demote self", st == 400, st)
 
-# ---- groups ----
 st, _, _ = call("POST", "/admin/groups", {"name": "devs", "description": "dev group"}, TOKEN)
 check("create group devs", st == 200, st)
 st, _, groups = call("GET", "/admin/groups", None, TOKEN)
@@ -106,7 +99,6 @@ st, _, _ = call("POST", f"/admin/groups/{gid}/repos/pypi", {"can_download": True
 st, _, _ = call("DELETE", f"/admin/groups/{gid}/repos/pypi", None, TOKEN)
 check("revoke pypi", st == 200, st)
 
-# ---- member import ----
 def upload(path, content, filename, token=TOKEN):
     boundary = "----mmtestboundary"
     body = (
@@ -116,15 +108,15 @@ def upload(path, content, filename, token=TOKEN):
     ).encode() + content + f"\r\n--{boundary}--\r\n".encode()
     return call("POST", path, None, token, headers={"Content-Type": "multipart/form-data; boundary=" + boundary}, rawbody=body)
 
-csv_data = b"username,password,role,groups\ncarol,carolpass1,user,devs\ncarol,carolpass1,user,devs\ndave,,user,devs\nbad user,x,user,devs\n"
+csv_data = b"username,password,role,groups\ncarol,Crimson-Oak-2024!,user,devs\ncarol,Crimson-Oak-2024!,user,devs\ndave,,user,devs\nbad user,x,user,devs\n"
 st, _, res = upload(f"/admin/groups/{gid}/members/import", csv_data, "members.csv")
 check("csv import ok", st == 200 and res["total"] == 2 and len(res["created"]) == 2, res)
 check("csv import duplicate error", any("重复" in e["reason"] for e in res["errors"]), res.get("errors"))
 check("csv import bad username error", any("空白" in e["reason"] for e in res["errors"]), res.get("errors"))
-check("csv import generated password", any(u["username"] == "dave" and u["generated"] and len(u["password"]) >= 8 for u in res["created"]), res.get("created"))
+check("csv import generated password", any(u["username"] == "dave" and u["generated"] and len(u["password"]) >= 12 for u in res["created"]), res.get("created"))
 
 json_data = json.dumps([
-    {"username": "erin", "password": "erinpass1", "role": "user", "groups": ["devs"]},
+    {"username": "erin", "password": "Emerald-Sky-2024!", "role": "user", "groups": ["devs"]},
     "frank",
     {"username": "gina", "groups": "devs"},
 ]).encode()
@@ -133,7 +125,7 @@ check("json import ok", st == 200 and res["total"] == 3 and len(res["created"]) 
 
 toml_data = b"""[[members]]
 username = "helen"
-password = "helenpass1"
+password = "Harbor-Moon-2024!"
 role = "user"
 groups = ["devs"]
 
@@ -144,41 +136,36 @@ groups = ["devs"]
 st, _, res = upload(f"/admin/groups/{gid}/members/import", toml_data, "members.toml")
 check("toml import ok", st == 200 and res["total"] == 2, res)
 
-txt_data = b"# comment\njudy,judypass1,user,devs\nkarl\n"
+txt_data = b"# comment\njudy,Jade-River-2024!,user,devs\nkarl\n"
 st, _, res = upload(f"/admin/groups/{gid}/members/import", txt_data, "members.txt")
 check("txt import ok", st == 200 and res["total"] == 2, res)
 
 st, _, _ = upload(f"/admin/groups/{gid}/members/import", b"x", "members.xlsx")
 check("unsupported import rejected", st == 400, st)
 
-# ---- user import (用户管理) ----
 st, _, _ = upload("/admin/users/import", csv_data, "members.csv", None)
 check("user import requires login", st == 401, st)
 st, _, _ = upload("/admin/users/import", csv_data, "members.csv", alice_token)
 check("user import requires admin", st == 403, st)
 st, _, res = upload("/admin/users/import",
-    b"username,password,role,groups\nnina,ninapass1,user,importgrp\n", "users.csv")
+    b"username,password,role,groups\nnina,Nimbus-Pine-2024!,user,importgrp\n", "users.csv")
 check("user import creates user", st == 200 and len(res["created"]) == 1 and
     res["created"][0]["username"] == "nina", res)
 check("user import creates group", "importgrp" in res["groups_created"], res)
-st, _, res = upload("/admin/users/import", b"username,password\noscar,oscarpass1\n", "users.csv")
+st, _, res = upload("/admin/users/import", b"username,password\noscar,Onyx-Lake-2024!\n", "users.csv")
 check("user import without groups ok", st == 200 and res["created"][0]["groups"] == [], res)
 
-# import must have created users
 st, _, users = call("GET", "/admin/users", None, TOKEN)
 names = {u["username"] for u in users}
 check("imported users exist", {"carol", "dave", "erin", "frank", "gina", "helen", "ivan", "judy", "karl"} <= names, sorted(names))
 
-# non-admin cannot import
 st, _, _ = call("GET", f"/admin/groups", None, alice_token)
 check("non-admin cannot list all groups", st == 403, st)
 
-# ---- templates ----
 for name in ["members.csv", "members.json", "members.toml", "members.txt"]:
     st, h, body = call("GET", "/templates/" + name, None, TOKEN, raw=True)
     check("template " + name, st == 200 and len(body) > 0, st)
 
-# ---- MFA flow for alice ----
 st, _, setup = call("POST", "/auth/mfa/setup", None, alice_token)
 check("mfa setup", st == 200 and setup.get("secret"), setup)
 secret = setup["secret"]
@@ -186,7 +173,7 @@ st, _, _ = call("POST", "/auth/mfa/enable", {"code": "000000"}, alice_token)
 check("mfa enable wrong code rejected", st == 401, st)
 st, _, _ = call("POST", "/auth/mfa/enable", {"code": totp(secret)}, alice_token)
 check("mfa enable", st == 200, st)
-st, d = login("alice", "alicepass2")
+st, d = login("alice", "Nebula-Fox-2025!")
 check("login now needs totp", st == 200 and d.get("mfa_required") is True and d.get("nonce"), d)
 nonce = d["nonce"]
 st, _, _ = call("POST", "/auth/verify-totp", {"nonce": nonce, "code": "000000"})
@@ -195,7 +182,6 @@ st, d = call("POST", "/auth/verify-totp", {"nonce": nonce, "code": totp(secret)}
 check("totp login ok", st == 200 and d.get("token"), d)
 alice_token = d["token"]
 
-# ---- API token ----
 st, _, created = call("POST", "/auth/tokens", {"name": "ci"}, alice_token)
 check("create api token", st == 200 and created.get("token", "").startswith("mm_"), created)
 api_token = created["token"]
@@ -209,27 +195,23 @@ check("revoke api token", st == 200, st)
 st, _, _ = call("GET", "/auth/me", None, api_token)
 check("revoked token rejected", st == 401, st)
 
-# ---- password change ----
-st, _, _ = call("POST", "/auth/password", {"old_password": "wrong", "new_password": "alicepass3"}, alice_token)
+st, _, _ = call("POST", "/auth/password", {"old_password": "wrong", "new_password": "Nebula-Fox-2026!"}, alice_token)
 check("wrong old password rejected", st == 403, st)
-st, _, _ = call("POST", "/auth/password", {"old_password": "alicepass2", "new_password": "alicepass3"}, alice_token)
+st, _, _ = call("POST", "/auth/password", {"old_password": "Nebula-Fox-2025!", "new_password": "Nebula-Fox-2026!"}, alice_token)
 check("change password", st == 200, st)
-st, d = login("alice", "alicepass3")
+st, d = login("alice", "Nebula-Fox-2026!")
 check("login with new password", st == 200 and d.get("mfa_required") is True, d)
 
-# ---- mfa disable ----
-# get fresh session
 nonce = d["nonce"]
 st, d = call("POST", "/auth/verify-totp", {"nonce": nonce, "code": totp(secret)})[0:3:2]
 alice_token = d["token"]
-st, _, _ = call("POST", "/auth/mfa/disable", {"password": "alicepass3", "code": "000000"}, alice_token)
+st, _, _ = call("POST", "/auth/mfa/disable", {"password": "Nebula-Fox-2026!", "code": "000000"}, alice_token)
 check("mfa disable wrong code rejected", st == 401, st)
-st, _, _ = call("POST", "/auth/mfa/disable", {"password": "alicepass3", "code": totp(secret)}, alice_token)
+st, _, _ = call("POST", "/auth/mfa/disable", {"password": "Nebula-Fox-2026!", "code": totp(secret)}, alice_token)
 check("mfa disable", st == 200, st)
-st, d = login("alice", "alicepass3")
+st, d = login("alice", "Nebula-Fox-2026!")
 check("login without mfa after disable", st == 200 and d.get("mfa_required") is False, d)
 
-# ---- 内置技能与普通用户可见仓库 ----
 st, _, body = call("GET", "/skill/modernmirror-config/SKILL.md", None, alice_token, raw=True)
 check("skill file for user", st == 200 and b"modernmirror-config" in body, st)
 st, _, _ = call("GET", "/skill/modernmirror-config/SKILL.md", None, None)
@@ -246,7 +228,6 @@ check("user cannot see unshared private repository", "hiddenapi" not in visible,
 call("DELETE", "/admin/repos/anonapi", None, TOKEN)
 call("DELETE", "/admin/repos/hiddenapi", None, TOKEN)
 
-# ---- 私有包上传与下载权限 ----
 boundary = "----ModernMirrorPkg"
 upload_body = (
     "--" + boundary + "\r\n"
@@ -281,23 +262,20 @@ st, _, _ = call("DELETE", "/admin/packages/pkgapi/demo-1.0.0.txt", None, TOKEN)
 check("delete private package", st == 200, st)
 call("DELETE", f"/admin/groups/{pgid}", None, TOKEN)
 
-# ---- admin reset mfa ----
-st, _, _ = call("POST", "/auth/mfa/disable", {"password": "alicepass3", "code": "000000"}, alice_token)
+st, _, _ = call("POST", "/auth/mfa/disable", {"password": "Nebula-Fox-2026!", "code": "000000"}, alice_token)
 check("mfa disable when not enabled rejected", st == 400, st)
 
-# 重新绑定后再由管理员重置, 验证重置真正生效而不只是接口返回 200
 st, _, d = call("POST", "/auth/mfa/setup", None, alice_token)
 check("mfa setup before reset", st == 200 and bool(d.get("secret")), d)
 st, _, _ = call("POST", "/auth/mfa/enable", {"code": totp(d["secret"])}, alice_token)
 check("mfa enable before reset", st == 200, st)
 st, _, r = call("POST", "/admin/users/alice/reset-mfa", None, TOKEN)
 check("admin reset mfa", st == 200 and r.get("ok") is True, r)
-st, d = login("alice", "alicepass3")
+st, d = login("alice", "Nebula-Fox-2026!")
 check("login without mfa after admin reset", st == 200 and d.get("mfa_required") is False, d)
 st, _, r = call("POST", "/admin/users/nobody/reset-mfa", None, TOKEN)
 check("admin reset mfa unknown user", st == 200 and r.get("ok") is False, r)
 
-# ---- settings ----
 st, _, s = call("PUT", "/admin/settings?mfa_enforced=1", None, TOKEN)
 check("set mfa enforced", st == 200 and s["mfa_enforced"] is True, s)
 st, _, _ = call("GET", "/admin/settings", None, TOKEN)
@@ -305,7 +283,6 @@ check("get settings", st == 200, st)
 st, _, s = call("PUT", "/admin/settings?mfa_enforced=0&cleanup_enabled=1&cache_retention_days=15", None, TOKEN)
 check("settings update cache days", st == 200 and s["cache_retention_days"] == 15, s)
 
-# ---- 团队 Logo ----
 st, _, b = call("GET", "/branding")
 check("public branding starts empty", st == 200 and b.get("logo") == "", b)
 
@@ -322,7 +299,7 @@ def upload_logo(content, token):
 png = b"\x89PNG\r\n\x1a\n" + b"test-logo"
 st, _, _ = upload_logo(png, None)
 check("logo upload requires login", st == 401, st)
-st, d = login("alice", "alicepass3")
+st, d = login("alice", "Nebula-Fox-2026!")
 st, _, _ = upload_logo(png, d["token"])
 check("logo upload requires admin", st == 403, st)
 st, _, r = upload_logo(png, TOKEN)
@@ -336,15 +313,12 @@ check("admin deletes logo", st == 200 and r.get("logo") == "", r)
 st, _, b = call("GET", "/branding")
 check("public branding empty after delete", st == 200 and b.get("logo") == "", b)
 
-# ---- cleanup ----
 st, _, c = call("POST", "/admin/cache/cleanup?days=7", None, TOKEN)
 check("cache cleanup", st == 200 and "freed_bytes" in c, c)
 
-# ---- security ----
 st, _, sec = call("GET", "/admin/security/status", None, TOKEN)
 check("security status", st == 200 and "legacy_api_tokens" in sec, sec)
 
-# ---- delete users/groups ----
 st, _, _ = call("DELETE", "/admin/users/bob", None, TOKEN)
 check("delete bob", st == 200, st)
 st, _, _ = call("DELETE", f"/admin/groups/{gid}", None, TOKEN)

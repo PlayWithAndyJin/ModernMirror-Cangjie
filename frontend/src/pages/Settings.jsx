@@ -1,3 +1,5 @@
+// 系统设置, 账户安全和 API 密钥页面。
+
 import React, { useEffect, useState } from 'react'
 import {
   Button, Card, Checkbox, Divider, Input, Modal, Table, Tag, Typography, Upload, message, theme
@@ -209,7 +211,7 @@ function ApiTokenCard({ user }) {
           用于客户端代理访问。疑似泄露时, 在下方点「作废」即可让其立即失效。
         </Typography.Paragraph>
         <Table
-          rowKey="id" dataSource={tokens} columns={columns} size="middle"
+          rowKey="id" dataSource={tokens} columns={columns} size="medium"
           pagination={false} locale={{ emptyText: '暂无密钥' }}
         />
       </Card>

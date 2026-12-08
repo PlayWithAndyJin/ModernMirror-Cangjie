@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 编译仓颉后端 缺少依赖时自动准备
+# 编译仓颉后端, 缺少依赖时自动准备。
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 if ! command -v cjc >/dev/null 2>&1; then

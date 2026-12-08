@@ -1,9 +1,10 @@
+// 国密算法封装, 包括随机数, 哈希, PBKDF2, TOTP 和对称加密。
+
 package modernmirror
 
 import std.collection.*
 import std.convert.*
 import std.fs.*
-import std.random.*
 import std.sync.*
 import stdx.crypto.digest.*
 import stdx.crypto.crypto.*
@@ -70,21 +71,18 @@ func cryptoCleanup(): Unit {
 }
 
 func randomBytes(n: Int64): Array<Byte> {
-    let out = Array<Byte>(n, repeat: 0)
-    if (HITLS_READY) {
-        unsafe {
-            let h = acquireArrayRawData(out)
-            try {
-                CRYPT_EAL_Randbytes(h.pointer, UInt32(n))
-            } finally {
-                releaseArrayRawData(h)
-            }
-        }
-        return out
+    if (!HITLS_READY) {
+        // 会话令牌和主密钥等数据都依赖这里, 不能降级到非加密随机源。
+        throw Exception("secure random unavailable: crypto backend not initialized")
     }
-    let rng = Random()
-    for (i in 0..n) {
-        out[i] = UInt8(rng.nextInt64(256))
+    let out = Array<Byte>(n, repeat: 0)
+    unsafe {
+        let h = acquireArrayRawData(out)
+        try {
+            CRYPT_EAL_Randbytes(h.pointer, UInt32(n))
+        } finally {
+            releaseArrayRawData(h)
+        }
     }
     return out
 }

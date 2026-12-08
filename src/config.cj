@@ -1,10 +1,12 @@
+// 环境变量配置和运行期常量。
+
 package modernmirror
 
 import std.collection.*
 import std.fs.*
 
 let APP_NAME = "ModernMirror"
-let APP_VERSION = "1.2.1"
+let APP_VERSION = "26.50.1"
 let DATA_DIR = envOr("MODERNMIRROR_DATA", "data")
 let DB_PATH = joinPath(DATA_DIR, "modernmirror.db")
 let CACHE_DIR = joinPath(DATA_DIR, "cache")
@@ -14,12 +16,16 @@ let HOST = envOr("MODERNMIRROR_HOST", "0.0.0.0")
 let PORT = UInt16(envInt("MODERNMIRROR_PORT", 8800))
 let MAX_UPSTREAM_MB = envInt("MODERNMIRROR_MAX_MB", 2048)
 let MAX_UPLOAD_MB = envInt("MODERNMIRROR_MAX_UPLOAD_MB", 2048)
+let CACHE_MAX_MB = envInt("MODERNMIRROR_CACHE_MAX_MB", 20480)
 let RATE_LIMIT = envInt("MODERNMIRROR_RATE_LIMIT", 600)
+let DOWNLOAD_RATE_LIMIT = envInt("MODERNMIRROR_DOWNLOAD_RATE_LIMIT", 6000)
 let RATE_WINDOW: Int64 = 60
 let AUDIT_LOG = joinPath(DATA_DIR, "audit.log")
 let MASTER_KEY_PATH = joinPath(DATA_DIR, "master.key")
 let SESSION_HOURS = envInt("MODERNMIRROR_SESSION_HOURS", 8)
+let SESSION_MAX_HOURS = envInt("MODERNMIRROR_SESSION_MAX_HOURS", 12)
 let WEB_SESSION_MINUTES = envInt("MODERNMIRROR_WEB_SESSION_MINUTES", 15)
+let TRUST_PROXY = envOr("MODERNMIRROR_TRUST_PROXY", "")
 
 var DB_MASTER_KEY = ""
 var MASTER_KEY_SOURCE = ""

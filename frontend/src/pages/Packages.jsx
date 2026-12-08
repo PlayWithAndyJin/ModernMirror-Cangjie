@@ -1,3 +1,5 @@
+// 私有包列表, 上传和删除页面。
+
 import React, { useState } from 'react'
 import { Button, Card, Input, Modal, Popconfirm, Table, Tag, Upload, message } from 'antd'
 import { InboxOutlined } from '@ant-design/icons'
@@ -117,7 +119,7 @@ export default function Packages() {
           </>
         )}
       />
-      <Table rowKey="id" dataSource={data} columns={columns} size="middle" />
+      <Table rowKey="id" dataSource={data} columns={columns} size="medium" />
       <Modal
         open={uploadOpen}
         title="上传私有包"

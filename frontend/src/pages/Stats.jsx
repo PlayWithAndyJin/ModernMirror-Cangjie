@@ -1,3 +1,5 @@
+// 缓存统计页面。
+
 import React, { useEffect, useState } from 'react'
 import { Button, Card, Col, InputNumber, Popconfirm, Row, Statistic, Switch, Table, Tag, Typography, message } from 'antd'
 import { api, fmtBytes } from '../api'
@@ -78,7 +80,7 @@ export default function Stats() {
 
       <h3>按仓库</h3>
       <Table
-        rowKey="repo" size="middle" pagination={false}
+        rowKey="repo" size="medium" pagination={false}
         dataSource={s.per_repo || []}
         columns={[
           { title: '仓库', dataIndex: 'repo', render: (v) => <Tag color="blue">{v}</Tag> },
@@ -91,7 +93,7 @@ export default function Stats() {
 
       <h3>最近访问</h3>
       <Table
-        rowKey={(r, i) => String(i)} size="middle" pagination={false}
+        rowKey={(r, i) => String(i)} size="medium" pagination={false}
         dataSource={s.recent || []}
         columns={[
           { title: '仓库', dataIndex: 'repo' },

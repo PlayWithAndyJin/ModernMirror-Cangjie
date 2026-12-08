@@ -1,3 +1,5 @@
+// 用户与成员批量导入, 支持 CSV, JSON, TOML 和纯文本格式。
+
 package modernmirror
 
 import std.collection.*
@@ -420,9 +422,12 @@ func runMemberImport(entries: ArrayList<MemberRow>, defaultGroup: String): JsonO
             [DbText(username)])
         match (userRow) {
             case None =>
-                if (!password.isEmpty() && password.size < 8) {
-                    errors.add(importError(username, "初始密码长度不足 8 位"))
-                    continue
+                if (!password.isEmpty()) {
+                    let passwordError = validatePassword(password, username)
+                    if (!passwordError.isEmpty()) {
+                        errors.add(importError(username, "初始密码不符合要求, " + passwordError))
+                        continue
+                    }
                 }
                 let generated = if (password.isEmpty()) { generateSimplePassword(12) } else { "" }
                 let actual = if (password.isEmpty()) { generated } else { password }

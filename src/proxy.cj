@@ -1,3 +1,5 @@
+// 上游代理, 缓存, 校验和响应地址改写。
+
 package modernmirror
 
 import std.collection.*
@@ -13,8 +15,7 @@ import stdx.net.tls.*
 
 func buildProxyClient(host: String): Client {
     var tlsConfig = TlsClientConfig()
-    // 部分 CDN(Fastly 等)要求 TLS 握手里带 SNI, 否则返回 421。
-    // 标准库客户端不会按 URL 自动填 SNI, 这里按上游主机逐个配置并缓存。
+    // 部分 CDN 要求 TLS 握手携带 SNI, 这里按上游主机逐个配置并缓存。
     tlsConfig.domain = Some(host)
     return ClientBuilder()
         .autoRedirect(false)
@@ -141,8 +142,40 @@ func resolveRedirect(base: String, location: String): String {
     }
 }
 
-// 手动跟随 302/307 等跳转: 每个跳转目标都按它自己的主机重新建立 TLS 连接并带正确 SNI。
-// 这样 api.nuget.org -> nuget.azure.cn -> globalcdn.nuget.org 这类跨域跳转才能正常工作。
+func redirectAllowed(location: String): Bool {
+    // 只跟随 https 跳转, 避免被上游降级到明文。
+    if (!location.startsWith("https://")) {
+        return false
+    }
+    let host = hostOf(location)
+    if (!validHostName(host)) {
+        return false
+    }
+    if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
+        return false
+    }
+    // 纯数字与点组成的主机是 IPv4 字面量, 直接拒绝, 防止访问内网或云元数据地址。
+    let bytes = host.toArray()
+    var ipLiteral = true
+    var dots = 0
+    var i: Int64 = 0
+    while (i < bytes.size) {
+        let b = Int64(bytes[i])
+        if (b == 46) {
+            dots = dots + 1
+        } else if (b < 48 || b > 57) {
+            ipLiteral = false
+            break
+        }
+        i = i + 1
+    }
+    if (ipLiteral && dots == 3) {
+        return false
+    }
+    return true
+}
+
+// 手动跟随跳转, 每个目标按自己的主机重建 TLS 连接并携带正确 SNI。
 func upstreamGet(url: String, ifNoneMatch!: String = "", ifModifiedSince!: String = "",
                  range!: String = "", userAgent!: String = "", head!: Bool = false): HttpResponse {
     var current = url
@@ -174,6 +207,9 @@ func upstreamGet(url: String, ifNoneMatch!: String = "", ifModifiedSince!: Strin
                 return resp
             }
             current = resolveRedirect(current, location)
+            if (!redirectAllowed(current)) {
+                throw HttpError(502, "upstream redirect rejected: " + current)
+            }
             hop = hop + 1
             continue
         }
@@ -301,7 +337,7 @@ func expectedNpmHash(repo: DbRow, fname: String): ?(String, String) {
     }
 }
 
-func verifyMetadata(repoName: String, path: String, filePath: String, ip: String): Bool {
+func verifyMetadata(repoName: String, path: String, filePath: String, ip: String): Int64 {
     let repo = getRepo(repoName)
     let fname = baseName(path)
     var expected: ?(String, String) = None
@@ -337,14 +373,15 @@ func verifyMetadata(repoName: String, path: String, filePath: String, ip: String
                 audit("verify.fail", ip, detail)
                 throw HttpError(502, "上游返回的 " + algo + " 校验不匹配, 已拒绝缓存 (疑似投毒或篡改): " + path)
             }
-            return true
+            return 1
         case None =>
             let detail = jObj()
             detail.put("repo", jStr(repoName))
             detail.put("file", jStr(path))
             detail.put("detail", jStr("upstream metadata offered no checksum for this file"))
             audit("verify.skipped", ip, detail)
-            return false
+            // -1 表示上游没有提供哈希, 避免缓存命中时反复抓取元数据。
+            return -1
     }
 }
 
@@ -416,8 +453,7 @@ func trimTrailingSlash(value: String): String {
     return out
 }
 
-// 用户常把 PyPI 上游写成 https://host/simple, 而代理路径本身已经包含 /simple/,
-// 这里统一去掉重复后缀, 避免请求变成 /simple/simple/。
+// PyPI 上游常带 simple 后缀, 代理路径也包含 simple, 这里统一去重。
 func pypiBase(url: String): String {
     var out = trimTrailingSlash(url)
     if (out.endsWith("/simple")) {
@@ -426,10 +462,7 @@ func pypiBase(url: String): String {
     return out
 }
 
-// 取上游基地址; crates 的 sparse 索引与 .crate 文件分属不同主机,
-// 索引侧把 dl 指向本代理的 /crates/ 路径, 这里再映射回 static.crates.io。
-// PyPI 官方索引里的包文件地址指向 files.pythonhosted.org, 与主站不同主机,
-// 因此 /packages/ 路径需要映射到文件主机; 其他镜像仍使用镜像自身的包路径。
+// crates 和 PyPI 的索引与包文件分属不同主机, 这里按路径映射到实际文件主机。
 func proxyUpstreamBases(repoRow: DbRow, subPath: String): ArrayList<String> {
     let rtype = vText(repoRow, "type")
     if (rtype == "crates" && subPath.startsWith("crates/")) {
@@ -483,8 +516,7 @@ func rewriteCratesConfig(raw: String, base: String, needAuth: Bool): String {
     }
 }
 
-// Composer 的 dist 归档与 Helm 的图表常托管在 GitHub、GitLab 等与元数据不同的主机上。
-// 只允许这些常见归档主机, 以及管理员为该仓库配置的上游主机, 避免 /proxy 变成任意地址代理。
+// Composer 和 Helm 归档常托管在独立主机, 这里只允许常见归档主机和仓库上游主机。
 let DIST_HOSTS = [
     "api.github.com", "codeload.github.com", "github.com",
     "objects.githubusercontent.com", "raw.githubusercontent.com",
@@ -550,7 +582,7 @@ func distHostAllowed(host: String, repoRow: DbRow): Bool {
             return true
         }
     }
-    // 私有 Satis 等场景: 允许与仓库上游同主机的归档地址。
+    // 私有 Satis 场景允许与仓库上游同主机的归档地址。
     for (u in upstreamUrls(repoRow)) {
         if (hostOf(u) == host) {
             return true
@@ -559,7 +591,6 @@ func distHostAllowed(host: String, repoRow: DbRow): Bool {
     return false
 }
 
-// /proxy/<repo>/dist/<主机>/<路径> 映射回 https://<主机>/<路径>
 func distTarget(repoRow: DbRow, subPath: String): Option<String> {
     if (!subPath.startsWith("dist/")) {
         return None
@@ -662,7 +693,6 @@ func rewriteComposerMetadata(raw: String, base: String, repoRow: DbRow): String 
         case Some(obj) =>
             rewriteComposerValue(obj, base, repoRow)
             let out = compactJson(obj)
-            // metadata-url、providers-url 等仍指向 repo.packagist.org
             return out.replace("https://repo.packagist.org", base)
         case None =>
             return raw.replace("https://repo.packagist.org", base)
@@ -672,11 +702,11 @@ func rewriteComposerMetadata(raw: String, base: String, repoRow: DbRow): String 
 func rewriteHelmUrls(line: String, base: String, repoRow: DbRow): String {
     var out = line
     let urls = upstreamUrls(repoRow)
-    // 同一上游下的图表地址直接映射回代理
+    // 同一上游下的图表地址直接映射回代理。
     for (u in urls) {
         out = out.replace(u, base)
     }
-    // GitHub Releases 等跨主机图表走 dist 路径, 同样进入缓存
+    // GitHub Releases 等跨主机图表走 dist 路径, 同样进入缓存。
     for (host in DIST_HOSTS) {
         out = out.replace("https://" + host + "/", base + "/dist/" + host + "/")
     }
@@ -689,7 +719,7 @@ func rewriteHelmUrls(line: String, base: String, repoRow: DbRow): String {
     return out
 }
 
-// 只改写 Helm index.yaml 中 urls 列表里的图表地址, 避免影响 home、icon 等字段。
+// 只改写 Helm 索引里的图表地址, 避免影响 home 和 icon 字段。
 func rewriteHelmIndex(raw: String, base: String, repoRow: DbRow): String {
     let sb = StringBuilder()
     let lines = raw.split("\n")
@@ -740,7 +770,7 @@ func needsProxyRewrite(repoRow: DbRow, path: String, contentType: String): Bool 
     let rtype = vText(repoRow, "type")
     let ct = contentType.toAsciiLower()
     if (rtype == "pypi") {
-        // simple 索引是 HTML, JSON API 也可能被前端工具使用
+        // simple 索引是 HTML, JSON API 也可能被前端工具使用。
         return ct.contains("html") || ct.contains("json")
     }
     if (rtype == "composer") {
@@ -835,9 +865,9 @@ func handleProxy(ctx: HttpContext, ip: String, path: String, head: Bool): Unit {
             if (fileExists(vText(e, "file_path"))) {
                 var current = e
                 if (vInt(current, "verified") == 0) {
-                    verifyMetadata(repo, subPath, vText(current, "file_path"), ip)
-                    db().execParams("UPDATE cache_entries SET verified=1 WHERE id=?",
-                        [DbInt(vInt(current, "id"))])
+                    let state = verifyMetadata(repo, subPath, vText(current, "file_path"), ip)
+                    db().execParams("UPDATE cache_entries SET verified=? WHERE id=?",
+                        [DbInt(state), DbInt(vInt(current, "id"))])
                     match (db().queryOne("SELECT * FROM cache_entries WHERE repo=? AND path=?",
                         [DbText(repo), DbText(subPath)])) {
                         case Some(fresh) => current = fresh
@@ -1033,8 +1063,7 @@ func downloadAndRespond(ctx: HttpContext, targets: ArrayList<String>, repoName: 
     var upstreamUrl = ""
     for (u in targets) {
         try {
-            // 冷缓存时必须取完整文件: 若把 Range 透传给上游, 只会拿到 206 分段,
-            // 随后会被当作完整文件校验和缓存, 导致哈希校验失败或缓存损坏。
+            // 冷缓存必须取完整文件, Range 透传只会拿到 206 分段, 不能当作完整文件缓存。
             let candidate = upstreamGet(u, ifNoneMatch: ifNoneMatch,
                 ifModifiedSince: ifModifiedSince, userAgent: userAgent)
             if (candidate.status < 500) {
@@ -1144,10 +1173,16 @@ func downloadAndRespond(ctx: HttpContext, targets: ArrayList<String>, repoName: 
                 }
             }
             let repoRow = getRepo(repoName)
+            let quota = vInt(repoRow, "quota_mb")
+            if (quota > 0 && size > quota * 1024 * 1024) {
+                deleteFileIfExists(tmp)
+                throw HttpError(413, "文件超过仓库配额 " + quota.toString() + "MB")
+            }
             size = rewriteProxyFile(ctx, repoRow, repoName, path, contentType, tmp, size)
             var savedPath = ""
+            var verifiedFlag: Int64 = 0
             try {
-                verifyMetadata(repoName, path, tmp, ip)
+                verifiedFlag = verifyMetadata(repoName, path, tmp, ip)
                 savedPath = saveCachedFile(tmp, repoName, path)
             } catch (e: Exception) {
                 deleteFileIfExists(tmp)
@@ -1163,11 +1198,17 @@ func downloadAndRespond(ctx: HttpContext, targets: ArrayList<String>, repoName: 
                 "size=excluded.size, content_type=excluded.content_type, " +
                 "etag=excluded.etag, fetched_at=datetime('now', 'localtime'), verified=?",
                 [DbText(repoName), DbText(path), DbText(upstreamUrl), DbText(savedPath),
-                 DbInt(size), DbText(typeValue), DbText(etag), DbInt(1), DbInt(1)])
-            let quota = vInt(repoRow, "quota_mb")
-            if (quota > 0) {
-                enforceQuota(repoName, quota)
+                 DbInt(size), DbText(typeValue), DbText(etag), DbInt(verifiedFlag), DbInt(verifiedFlag)])
+            let keepRow = db().queryOne("SELECT id FROM cache_entries WHERE repo=? AND path=?",
+                [DbText(repoName), DbText(path)])
+            let keepId = match (keepRow) {
+                case Some(k) => vInt(k, "id")
+                case None => 0
             }
+            if (quota > 0) {
+                enforceQuota(repoName, quota, keepId: keepId)
+            }
+            enforceGlobalQuota(keepId: keepId)
             let fresh = db().queryOne("SELECT * FROM cache_entries WHERE repo=? AND path=?",
                 [DbText(repoName), DbText(path)])
             let entry = match (fresh) {

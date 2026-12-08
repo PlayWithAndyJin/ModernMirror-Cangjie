@@ -1,3 +1,5 @@
+// 接口文档页面和 OpenAPI 定义。
+
 package modernmirror
 
 import std.collection.*

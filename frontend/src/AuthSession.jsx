@@ -1,3 +1,5 @@
+// 登录会话状态管理和登录入口。
+
 import React, { useEffect, useState } from 'react'
 import LoginCard from './LoginCard'
 import TotpCard from './TotpCard'
@@ -16,7 +18,6 @@ export default function useAuthSession() {
         if (out.user) {
           setS({ u: out.user, ready: true, view: 'app' })
         } else {
-          // 未登录时清理过期凭据并回到登录页
           sessionStorage.removeItem('modernmirror_session')
           setS({ u: null, ready: true, view: 'login', nonce: '' })
         }

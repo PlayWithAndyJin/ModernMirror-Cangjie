@@ -1,3 +1,5 @@
+// 页面标题和操作区组件。
+
 import React from 'react'
 
 export default function PageHeader({ title, extra }) {

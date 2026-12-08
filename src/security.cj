@@ -1,3 +1,5 @@
+// 审计日志写入和进程内限流。
+
 package modernmirror
 
 import std.collection.*
@@ -7,6 +9,8 @@ import stdx.encoding.json.*
 let RATE_BUCKETS = HashMap<String, ArrayList<Float64>>()
 let RATE_LOCK = Mutex()
 var RATE_LAST_CLEANUP = 0.0
+let AUDIT_LOCK = Mutex()
+let AUDIT_MAX_BYTES: Int64 = 8 * 1024 * 1024
 
 func audit(event: String, clientIp: String, detail: JsonObject): Unit {
     let obj = JsonObject()
@@ -24,15 +28,21 @@ func audit(event: String, clientIp: String, detail: JsonObject): Unit {
     } else if (encrypted.startsWith(LEGACY_PREFIX)) {
         mode = "enc"
     }
-    ensureDir(DATA_DIR)
-    appendText(AUDIT_LOG, mode + "|" + encrypted + "\n")
+    synchronized(AUDIT_LOCK) {
+        ensureDir(DATA_DIR)
+        if (fileExists(AUDIT_LOG) && fileSize(AUDIT_LOG) > AUDIT_MAX_BYTES) {
+            deleteFileIfExists(AUDIT_LOG + ".1")
+            moveFile(AUDIT_LOG, AUDIT_LOG + ".1")
+        }
+        appendText(AUDIT_LOG, mode + "|" + encrypted + "\n")
+    }
 }
 
 func auditEvent(event: String, clientIp: String): Unit {
     audit(event, clientIp, JsonObject())
 }
 
-func rateLimitCheck(key: String): Bool {
+func rateLimitCheck(key: String, limit!: Int64 = RATE_LIMIT): Bool {
     let now = unixSecondsFloat()
     synchronized(RATE_LOCK) {
         if (now - RATE_LAST_CLEANUP > 120.0) {
@@ -58,12 +68,6 @@ func rateLimitCheck(key: String): Bool {
             list.remove(at: 0)
         }
         list.add(now)
-        return list.size <= RATE_LIMIT
-    }
-}
-
-func resetRateBuckets(): Unit {
-    synchronized(RATE_LOCK) {
-        RATE_BUCKETS.clear()
+        return list.size <= limit
     }
 }

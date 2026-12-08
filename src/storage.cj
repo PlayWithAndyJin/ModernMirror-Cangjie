@@ -1,3 +1,5 @@
+// 缓存落盘, 配额清理和后台清理任务。
+
 package modernmirror
 
 import std.collection.*
@@ -121,23 +123,39 @@ func repoUsage(repo: String): Int64 {
     }
 }
 
-func enforceQuota(repo: String, quotaMb: Int64): Int64 {
-    if (quotaMb <= 0) {
+func globalUsage(): Int64 {
+    let row = db().queryOne("SELECT coalesce(sum(size),0) s FROM cache_entries", Array<DbValue>())
+    return match (row) {
+        case Some(r) => vInt(r, "s")
+        case None => 0
+    }
+}
+
+// repo 为空时按全局上限清理, keepId 保护当前刚写入的记录。
+func enforceCacheLimit(repo: String, limit: Int64, keepId: Int64): Int64 {
+    if (limit <= 0) {
         return 0
     }
-    let limit = quotaMb * 1024 * 1024
-    var total = repoUsage(repo)
+    var total = if (repo.isEmpty()) { globalUsage() } else { repoUsage(repo) }
     if (total <= limit) {
         return 0
     }
     let target = Int64(Float64(limit) * 0.9)
-    let rows = db().query(
-        "SELECT id, file_path, size FROM cache_entries WHERE repo=? " +
-        "ORDER BY coalesce(last_hit_at,'') ASC, hits ASC", [DbText(repo)])
+    let rows = if (repo.isEmpty()) {
+        db().query("SELECT id, file_path, size FROM cache_entries " +
+            "ORDER BY coalesce(last_hit_at,'') ASC, hits ASC", Array<DbValue>())
+    } else {
+        db().query("SELECT id, file_path, size FROM cache_entries WHERE repo=? " +
+            "ORDER BY coalesce(last_hit_at,'') ASC, hits ASC", [DbText(repo)])
+    }
     var freed: Int64 = 0
     for (row in rows) {
         if (total <= target) {
             break
+        }
+        let id = vInt(row, "id")
+        if (keepId > 0 && id == keepId) {
+            continue
         }
         let filePath = vText(row, "file_path")
         try {
@@ -147,12 +165,20 @@ func enforceQuota(repo: String, quotaMb: Int64): Int64 {
         } catch (e: Exception) {
             (e)
         }
-        db().execParams("DELETE FROM cache_entries WHERE id=?", [DbInt(vInt(row, "id"))])
+        db().execParams("DELETE FROM cache_entries WHERE id=?", [DbInt(id)])
         total = total - vInt(row, "size")
         freed = freed + vInt(row, "size")
     }
     pruneDirs()
     return freed
+}
+
+func enforceQuota(repo: String, quotaMb: Int64, keepId!: Int64 = 0): Int64 {
+    return enforceCacheLimit(repo, quotaMb * 1024 * 1024, keepId)
+}
+
+func enforceGlobalQuota(keepId!: Int64 = 0): Int64 {
+    return enforceCacheLimit("", CACHE_MAX_MB * 1024 * 1024, keepId)
 }
 
 func startCleanupScheduler(): Unit {

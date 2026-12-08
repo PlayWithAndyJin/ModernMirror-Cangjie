@@ -1,3 +1,5 @@
+// MFA 动态码验证组件。
+
 import React from 'react'
 import { Button, Card, Col, Input, Row, Typography, message, theme } from 'antd'
 import ThemeToggle from './ThemeToggle'

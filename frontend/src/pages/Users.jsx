@@ -1,3 +1,5 @@
+// 用户管理页面。
+
 import React, { useEffect, useState } from 'react'
 import {
   Button, Card, Form, Input, List, Modal, Popconfirm, Select, Space, Switch,
@@ -223,9 +225,9 @@ export default function Users() {
           <Form.Item
             name="password"
             label={modal?.user ? '新密码' : '初始密码'}
-            rules={[{ required: true, min: 8, message: '至少 8 位' }]}
+            rules={[{ required: true, min: 12, message: '至少 12 位' }]}
           >
-            <Input.Password placeholder="至少 8 位" />
+            <Input.Password placeholder="至少 12 位, 建议混合大小写、数字和符号" />
           </Form.Item>
           {modal?.user && (
             <Form.Item

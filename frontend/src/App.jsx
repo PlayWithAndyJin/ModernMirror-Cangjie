@@ -1,3 +1,5 @@
+// 应用主框架, 导航, 页面切换和全局弹窗。
+
 import React, { useEffect, useState } from 'react'
 import { Avatar, Button, Dropdown, Layout, Menu, Modal, Space, Table, Typography, message, theme as antdTheme } from 'antd'
 import {
@@ -48,7 +50,7 @@ export default function App() {
     if (!ready) return
     const allowed = isAdmin
       ? ['repos', 'packages', 'stats', 'docs', 'settings', 'users', 'groups', 'audit']
-      : ['repos', 'packages', 'stats', 'docs', 'settings']
+      : ['repos', 'packages', 'docs', 'settings']
     if (!allowed.includes(page)) setPage('repos')
   }, [ready, isAdmin, page])
 
@@ -128,10 +130,10 @@ export default function App() {
   const items = [
     { key: 'repos', icon: <DatabaseOutlined />, label: '镜像仓库' },
     { key: 'packages', icon: <InboxOutlined />, label: '私有包' },
-    { key: 'stats', icon: <BarChartOutlined />, label: '缓存统计' },
+    ...(isAdmin ? [{ key: 'stats', icon: <BarChartOutlined />, label: '缓存统计' }] : []),
     { key: 'docs', icon: <FileTextOutlined />, label: '使用文档' },
     { type: 'divider' },
-    // 系统设置对所有角色可见: 普通用户在这里自助管理 MFA 与 API 密钥
+    // 系统设置对所有角色可见, 普通用户可自助管理 MFA 和 API 密钥。
     { key: 'settings', icon: <SettingOutlined />, label: '系统设置' }
   ]
   if (isAdmin) {
@@ -216,7 +218,7 @@ export default function App() {
         open={resetOpen}
         title="安全升级提醒：请重置用户密码"
         closable={false}
-        maskClosable={false}
+        mask={{ closable: false }}
         okText="一键重置所有用户密码"
         okButtonProps={{ danger: true, loading: resetBusy }}
         onOk={doResetPasswords}
