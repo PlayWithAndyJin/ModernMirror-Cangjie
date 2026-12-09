@@ -24,7 +24,7 @@ const TEMPLATES = [
   { value: 'tmpl-crates', label: 'Rust Crates (sparse 索引)', type: 'crates', upstream: 'https://index.crates.io' },
   { value: 'tmpl-pypi', label: 'Python PyPI', type: 'pypi', upstream: 'https://pypi.org' },
   { value: 'tmpl-npm', label: 'Node npm', type: 'npm', upstream: 'https://registry.npmjs.org' },
-  { value: 'tmpl-debian', label: 'Debian apt', type: 'raw', upstream: 'https://deb.debian.org' },
+  { value: 'tmpl-debian', label: 'Debian apt', type: 'raw', upstream: 'https://deb.debian.org/debian' },
   { value: 'tmpl-alpine', label: 'Alpine apk', type: 'raw', upstream: 'https://dl-cdn.alpinelinux.org' },
   { value: 'tmpl-fedora', label: 'Fedora dnf', type: 'raw', upstream: 'https://dl.fedoraproject.org' },
   { value: 'tmpl-arch', label: 'Arch pacman', type: 'raw', upstream: 'https://geo.mirror.pkgbuild.com' },

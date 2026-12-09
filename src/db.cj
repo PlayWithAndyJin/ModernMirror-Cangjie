@@ -254,7 +254,7 @@ func dbSeed(): Unit {
     let defaults = [
         ("pypi", "pypi", "https://pypi.org"),
         ("npm", "npm", "https://registry.npmjs.org"),
-        ("debian", "raw", "https://deb.debian.org"),
+        ("debian", "raw", "https://deb.debian.org/debian"),
         ("alpine", "raw", "https://dl-cdn.alpinelinux.org")
     ]
     for (item in defaults) {
