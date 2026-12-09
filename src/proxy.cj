@@ -841,7 +841,7 @@ func rewriteProxyFile(ctx: HttpContext, repoRow: DbRow, repoName: String, path: 
 
 func handleProxy(ctx: HttpContext, ip: String, path: String, head: Bool): Unit {
     let parts = routeSegments(path)
-    if (parts.size < 3) {
+    if (parts.size < 2) {
         throw HttpError(404, "Not Found")
     }
     let repo = parts[1]
