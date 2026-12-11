@@ -508,7 +508,7 @@ func validRepoType(value: String): Bool {
 }
 
 func validateRepoName(name: String): Unit {
-    let pattern = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+    let pattern = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
     if (!pattern.matches(name) || name.size > 64) {
         throw HttpError(400, "仓库名仅支持字母、数字、点、下划线和短横线, 以字母或数字开头, 最长 64 位")
     }
@@ -597,12 +597,16 @@ func adminAddRepo(ctx: HttpContext, ip: String): Unit {
     let quotaMb = jsonGetInt(body, "quota_mb")
     let enabled = jsonGetBool(body, "enabled", def: true)
     let anonymous = jsonGetBool(body, "anonymous", def: false)
-    db().execParams(
-        "INSERT INTO repos (name, type, upstream, upstreams, quota_mb, enabled, anonymous) " +
-        "VALUES (?,?,?,?,?,?,?)",
-        [DbText(name), DbText(rtype), DbText(urls[0]), DbText(upstreamsJson(urls)),
-         DbInt(quotaMb), DbInt(if (enabled) { 1 } else { 0 }),
-         DbInt(if (anonymous) { 1 } else { 0 })])
+    try {
+        db().execParams(
+            "INSERT INTO repos (name, type, upstream, upstreams, quota_mb, enabled, anonymous) " +
+            "VALUES (?,?,?,?,?,?,?)",
+            [DbText(name), DbText(rtype), DbText(urls[0]), DbText(upstreamsJson(urls)),
+             DbInt(quotaMb), DbInt(if (enabled) { 1 } else { 0 }),
+             DbInt(if (anonymous) { 1 } else { 0 })])
+    } catch (e: Exception) {
+        throw HttpError(400, "仓库名已存在")
+    }
     audit("repo.add", ip, auditDetail([("name", name), ("upstream", upstream)]))
     respondOk(ctx)
 }
