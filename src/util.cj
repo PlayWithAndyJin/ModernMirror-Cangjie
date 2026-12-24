@@ -277,13 +277,20 @@ func readAllBytes(path: String): Array<Byte> {
 }
 
 func writeAllBytes(path: String, data: Array<Byte>): Unit {
-    let f = File.create(path)
+    let tmp = path + ".tmp-" + randomHex(6)
     try {
-        if (data.size > 0) {
-            f.write(data)
+        let f = File.create(tmp)
+        try {
+            if (data.size > 0) {
+                f.write(data)
+            }
+        } finally {
+            f.close()
         }
-    } finally {
-        f.close()
+        moveFile(tmp, path)
+    } catch (e: Exception) {
+        deleteFileIfExists(tmp)
+        throw e
     }
 }
 

@@ -828,11 +828,8 @@ func rewriteProxyFile(ctx: HttpContext, repoRow: DbRow, repoName: String, path: 
         if (out == text) {
             return size
         }
-        // 临时文件已经存在, writeAllBytes 用 File.create 会失败, 因此先写旁路文件再原子替换。
         let bytes = out.toArray()
-        let rwTmp = filePath + ".rw"
-        writeAllBytes(rwTmp, bytes)
-        moveFile(rwTmp, filePath)
+        writeAllBytes(filePath, bytes)
         return Int64(bytes.size)
     } catch (e: Exception) {
         return size
