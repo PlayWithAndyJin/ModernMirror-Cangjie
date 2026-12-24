@@ -201,14 +201,15 @@ CANGJIE_STDX_DIR=/path/to/cangjie-stdx-linux-x64-1.0.6.1 ./scripts/setup.sh
 
 **2. Custom openHiTLS source**
 
-By default, openHiTLS is shallow cloned from the official GitCode repository and then built. To use another source or a local checkout, set:
+By default, openHiTLS is shallow cloned from the official GitCode repository at the stable tag `openhitls-0.3.3` and then built. To use another source, pin another tag, or reuse a local checkout, set:
 
 ```bash
 OPENHITLS_REPO=https://github.com/openHiTLS/openHiTLS.git ./scripts/setup.sh
+OPENHITLS_VERSION=openhitls-0.3.3 ./scripts/setup.sh
 OPENHITLS_SRC_DIR=/path/to/openHiTLS ./scripts/setup.sh
 ```
 
-`OPENHITLS_REPO` sets the clone URL, and `OPENHITLS_SRC_DIR` points to a local source directory. An existing directory is reused without cloning again.
+`OPENHITLS_REPO` sets the clone URL, `OPENHITLS_VERSION` sets the tag (default `openhitls-0.3.3`), and `OPENHITLS_SRC_DIR` points to a local source directory. An existing directory is reused without cloning again.
 
 **3. Skip the frontend build**
 

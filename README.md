@@ -202,14 +202,15 @@ CANGJIE_STDX_DIR=/path/to/cangjie-stdx-linux-x64-1.0.6.1 ./scripts/setup.sh
 
 **2. 自定义 openHiTLS 源码**
 
-openHiTLS 默认从官方 GitCode 仓库浅克隆并编译。需要换源或复用本地源码时，可以设置：
+openHiTLS 默认从官方 GitCode 仓库浅克隆稳定版 `openhitls-0.3.3` 并编译。需要换源、指定版本或复用本地源码时，可以设置：
 
 ```bash
 OPENHITLS_REPO=https://github.com/openHiTLS/openHiTLS.git ./scripts/setup.sh
+OPENHITLS_VERSION=openhitls-0.3.3 ./scripts/setup.sh
 OPENHITLS_SRC_DIR=/path/to/openHiTLS ./scripts/setup.sh
 ```
 
-`OPENHITLS_REPO` 指定克隆地址，`OPENHITLS_SRC_DIR` 指定本地源码目录，目录存在时不会重复克隆。
+`OPENHITLS_REPO` 指定克隆地址，`OPENHITLS_VERSION` 指定标签（默认 `openhitls-0.3.3`），`OPENHITLS_SRC_DIR` 指定本地源码目录，目录存在时不会重复克隆。
 
 **3. 跳过前端构建**
 
