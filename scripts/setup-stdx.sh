@@ -52,5 +52,5 @@ for candidate in "${CANDIDATES[@]}"; do
 done
 
 echo "未找到仓颉 stdx 预编译库" >&2
-echo "请设置 CANGJIE_STDX_DIR 指向解压后的 stdx 目录 例如 cangjie-stdx-linux-x64-1.0.5.1" >&2
+echo "请设置 CANGJIE_STDX_DIR 指向解压后的 stdx 目录 例如 cangjie-stdx-linux-x64-1.0.6.1" >&2
 exit 1

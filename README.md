@@ -131,16 +131,16 @@ Linux 与 macOS 可以直接部署，Windows 原生构建暂未支持，推荐�
 | Linux | x86_64 | 支持 |
 | Linux | aarch64 | 支持 |
 | macOS | arm64 | 支持 |
-| macOS | x86_64 | 支持 |
 | Windows | x86_64 | 暂不支持原生构建，使用 WSL2 |
 
 > Windows 原生暂不支持，是因为构建脚本与 SQLite、openHiTLS 等原生依赖目前只按 POSIX 工具链适配。
+> macOS x86_64 暂不支持，仓颉 SDK 1.0.6 已不再提供 macOS x86_64 支持。
 
 各工具链的用途与安装方式：
 
 | 工具 | 用途 | Linux 安装 | macOS 安装 |
 |---|---|---|---|
-| [仓颉SDK](https://cangjie-lang.cn/download/1.0.5) | 编译后端 | [官网下载](https://cangjie-lang.cn/download/1.0.5) | [官网下载](https://cangjie-lang.cn/download/1.0.5) |
+| [仓颉SDK](https://cangjie-lang.cn/download/1.0.6) | 编译后端 | [官网下载](https://cangjie-lang.cn/download/1.0.6) | [官网下载](https://cangjie-lang.cn/download/1.0.6) |
 | [仓颉stdx](https://gitcode.com/Cangjie/cangjie_stdx) | 网络、JSON 等扩展库 | [官方仓库](https://gitcode.com/Cangjie/cangjie_stdx) | [官方仓库](https://gitcode.com/Cangjie/cangjie_stdx) |
 | C编译器 | 编译 openHiTLS | `build-essential` | Xcode Command Line Tools |
 | CMake | 构建 openHiTLS | `cmake` | `brew install cmake` |
@@ -150,7 +150,7 @@ Linux 与 macOS 可以直接部署，Windows 原生构建暂未支持，推荐�
 | OpenSSL | 运行时 TLS | `libssl-dev` | `brew install openssl@3` |
 | Git | 拉取源码与依赖 | `git` | 系统自带 |
 
-> 版本要求为仓颉 SDK 1.0.5 或更高，CMake 3.20 或更高，Node.js 18 或更高。
+> 版本要求为仓颉 SDK 1.0.6 或更高，CMake 3.20 或更高，Node.js 18 或更高。
 
 Ubuntu 与 Debian 可以一次装齐除仓颉 SDK 与 stdx 之外的系统依赖：
 
@@ -197,7 +197,7 @@ cd ModernMirror-Cangjie
 如果 stdx 不在常见路径，可以显式指定：
 
 ```bash
-CANGJIE_STDX_DIR=/path/to/cangjie-stdx-linux-x64-1.0.5.1 ./scripts/setup.sh
+CANGJIE_STDX_DIR=/path/to/cangjie-stdx-linux-x64-1.0.6.1 ./scripts/setup.sh
 ```
 
 **2. 自定义 openHiTLS 源码**
@@ -476,7 +476,7 @@ npm run dev
 <details>
 <summary>编译时报找不到 stdx</summary>
 
-确认仓颉 SDK 版本不低于 1.0.5，并让 `scripts/setup-stdx.sh` 能找到 stdx。可以显式设置 `CANGJIE_STDX_DIR` 指向解压目录，脚本会自动复制 `static/stdx`。stdx 的获取与配置见 [cangjie_stdx 官方仓库](https://gitcode.com/Cangjie/cangjie_stdx)。
+确认仓颉 SDK 版本不低于 1.0.6，并让 `scripts/setup-stdx.sh` 能找到 stdx。可以显式设置 `CANGJIE_STDX_DIR` 指向解压目录，脚本会自动复制 `static/stdx`。stdx 的获取与配置见 [cangjie_stdx 官方仓库](https://gitcode.com/Cangjie/cangjie_stdx)。
 
 </details>
 

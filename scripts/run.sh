@@ -31,7 +31,9 @@ else
   RUNTIME_DIR="$(find "$CJ_HOME/runtime/lib" -maxdepth 1 -type d -name "*cjnative" 2>/dev/null | head -n 1)"
 fi
 if [ -n "$RUNTIME_DIR" ]; then
-  export DYLD_LIBRARY_PATH="$RUNTIME_DIR:${DYLD_LIBRARY_PATH:-}"
+  if [ "$(uname -s)" = "Darwin" ]; then
+    export DYLD_FALLBACK_LIBRARY_PATH="$RUNTIME_DIR:${DYLD_FALLBACK_LIBRARY_PATH:-}"
+  fi
   export LD_LIBRARY_PATH="$RUNTIME_DIR:${LD_LIBRARY_PATH:-}"
 fi
 

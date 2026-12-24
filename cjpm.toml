@@ -1,5 +1,5 @@
 [package]
-  cjc-version = "1.0.5"
+  cjc-version = "1.0.6"
   name = "modernmirror"
   description = "ModernMirror 仓颉后端"
   version = "26.50.1"
@@ -14,10 +14,6 @@
 
 [target.aarch64-apple-darwin]
   [target.aarch64-apple-darwin.bin-dependencies]
-    path-option = [".deps/stdx/stdx"]
-
-[target.x86_64-apple-darwin]
-  [target.x86_64-apple-darwin.bin-dependencies]
     path-option = [".deps/stdx/stdx"]
 
 [target.x86_64-unknown-linux-gnu]

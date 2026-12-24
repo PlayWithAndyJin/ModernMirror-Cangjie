@@ -130,16 +130,16 @@ Linux and macOS can be deployed directly. Native Windows builds are not supporte
 | Linux | x86_64 | Supported |
 | Linux | aarch64 | Supported |
 | macOS | arm64 | Supported, tested |
-| macOS | x86_64 | Configured, not tested |
 | Windows | x86_64 | No native build yet, use WSL2 |
 
 > Native Windows builds are not supported because the build scripts and native dependencies such as SQLite and openHiTLS are currently wired for POSIX toolchains only.
+> macOS x86_64 is not supported because Cangjie SDK 1.0.6 no longer supports it.
 
 Toolchains and their purpose:
 
 | Tool | Purpose | Linux install | macOS install |
 |---|---|---|---|
-| [Cangjie SDK](https://cangjie-lang.cn/download/1.0.5) | Build the backend | [Official download](https://cangjie-lang.cn/download/1.0.5) | [Official download](https://cangjie-lang.cn/download/1.0.5) |
+| [Cangjie SDK](https://cangjie-lang.cn/download/1.0.6) | Build the backend | [Official download](https://cangjie-lang.cn/download/1.0.6) | [Official download](https://cangjie-lang.cn/download/1.0.6) |
 | [Cangjie stdx](https://gitcode.com/Cangjie/cangjie_stdx) | Networking, JSON, and other extensions | [Official repository](https://gitcode.com/Cangjie/cangjie_stdx) | [Official repository](https://gitcode.com/Cangjie/cangjie_stdx) |
 | C compiler | Build openHiTLS | `build-essential` | Xcode Command Line Tools |
 | CMake | Build openHiTLS | `cmake` | `brew install cmake` |
@@ -149,7 +149,7 @@ Toolchains and their purpose:
 | OpenSSL | TLS at runtime | `libssl-dev` | `brew install openssl@3` |
 | Git | Fetch sources and dependencies | `git` | Included with the system |
 
-> Version requirements are Cangjie SDK 1.0.5 or newer, CMake 3.20 or newer, and Node.js 18 or newer.
+> Version requirements are Cangjie SDK 1.0.6 or newer, CMake 3.20 or newer, and Node.js 18 or newer.
 
 On Ubuntu and Debian, install every system dependency except the Cangjie SDK and stdx in one step:
 
@@ -196,7 +196,7 @@ cd ModernMirror-Cangjie
 If stdx lives somewhere unusual, point the script at it:
 
 ```bash
-CANGJIE_STDX_DIR=/path/to/cangjie-stdx-linux-x64-1.0.5.1 ./scripts/setup.sh
+CANGJIE_STDX_DIR=/path/to/cangjie-stdx-linux-x64-1.0.6.1 ./scripts/setup.sh
 ```
 
 **2. Custom openHiTLS source**
@@ -468,7 +468,7 @@ The dev server runs at `http://localhost:5173/ui/` and proxies API requests to `
 <details>
 <summary>Build fails because stdx cannot be found</summary>
 
-Make sure the Cangjie SDK is version 1.0.5 or newer and that `scripts/setup-stdx.sh` can locate stdx. Set `CANGJIE_STDX_DIR` to the extracted directory and the script copies `static/stdx` automatically. See the [cangjie_stdx repository](https://gitcode.com/Cangjie/cangjie_stdx) for download and setup instructions.
+Make sure the Cangjie SDK is version 1.0.6 or newer and that `scripts/setup-stdx.sh` can locate stdx. Set `CANGJIE_STDX_DIR` to the extracted directory and the script copies `static/stdx` automatically. See the [cangjie_stdx repository](https://gitcode.com/Cangjie/cangjie_stdx) for download and setup instructions.
 
 </details>
 
